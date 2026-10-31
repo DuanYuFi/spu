@@ -435,7 +435,7 @@ tree: SML DecisionTreeClassifier
 
 ### Statistical
 
-按元素计数，内积按长度展开，三方不重复计数。Mult 不包含 MulA1B、公开常数乘法及截断；MulA1B 单独记录。
+2026-10-30 使用与下方 PPML runtime 同一实验构建，按 **ABY3 精确截断**（A2B → ARShiftB → B2A）重新统计。按元素计数，内积按长度展开，三方不重复计数。Mult 不包含 MulA1B、公开常数乘法及截断；MulA1B 单独记录。截断作为完整算子计数，其内部转换和 AND 不再计入主表，详细 trace 另行记录。此前已有九行数值与旧的概率截断口径相同，但截断内部成本不同。
 
 | Protocol    | Task                                             |     \# of Mult |   \# of Trunc | \# of A2B | \# of B2A | \# of MSBA2B | \# of MulA1B | \# of AND |
 | ----------- | ------------------------------------------------ | -------------: | ------------: | --------: | --------: | -----------: | -----------: | --------: |
@@ -446,25 +446,39 @@ tree: SML DecisionTreeClassifier
 | ABY3 / FM64 | jax_lr（完整训练，100 次更新）                   |    216,000,000 |    16,020,100 | 1,000,000 | 2,000,000 |    1,000,000 |            0 | 6,000,000 |
 | ABY3 / FM64 | jax_lr（单 batch 更新）                          |      2,160,000 |       160,201 |    10,000 |    20,000 |       10,000 |            0 |    60,000 |
 | ABY3 / FM64 | jax_lr（单样本推理）                             |            116 |            16 |         1 |         2 |            1 |            0 |         6 |
-| ABY3 / FM64 | SML DecisionTreeClassifier（训练；数值验证失败） |      1,580,159 |     1,482,521 |     1,393 | 2,465,906 |        4,199 |            0 |   162,715 |
+| ABY3 / FM64 | SML DecisionTreeClassifier（训练）               |      1,580,159 |     1,482,521 |     1,393 | 2,465,906 |        4,199 |            0 |   162,715 |
 | ABY3 / FM64 | SML DecisionTreeClassifier（推理）               |             45 |             2 |         0 |       642 |            0 |            0 |       597 |
+| ABY3 / FM64 | jax_kmeans（完整拟合，60 样本、10 轮）          |         17,200 |        15,880 |     1,240 |     7,320 |          640 |          600 |     7,440 |
+| ABY3 / FM64 | jax_kmeans（单样本推理）                        |              8 |             4 |         0 |         4 |            4 |            0 |         6 |
+| ABY3 / FM64 | ss_xgb（完整训练，569 样本）                    |      1,696,041 |        92,291 |     6,202 | 1,657,260 |       10,062 |            0 |    44,709 |
+| ABY3 / FM64 | ss_xgb（单样本推理）                            |             56 |             9 |         1 |         3 |            0 |            0 |         6 |
+| ABY3 / FM64 | jax_svm（训练，455 样本、5 epochs）              |        138,775 |       275,275 |         0 |       455 |        2,730 |       70,525 |         0 |
+| ABY3 / FM64 | jax_svm（单样本推理）                           |             31 |             1 |         0 |         2 |            1 |            0 |         0 |
+| ABY3 / FM64 | haiku_lstm（首个 batch，公开初始参数）           |      3,607,304 |     1,845,520 |    53,537 |   111,459 |      114,688 |       65,536 |   321,222 |
+| ABY3 / FM64 | haiku_lstm（后续 batch，秘密参数）              |      7,965,448 |     1,854,290 |    53,537 |   111,459 |      114,688 |       65,536 |   321,222 |
+| ABY3 / FM64 | haiku_lstm（单样本推理）                        |        413,696 |       151,616 |     6,144 |    12,288 |       14,336 |        8,192 |    36,864 |
 
 AND 按布尔字的张量元素计数（不展开为单比特门），仅计秘密×秘密 `and_bb`，排除公开操作数 `and_bp` 以及 A2B、B2A、MSBA2B 等算子内部的 AND。
-ResNet 行的 AND 来自 BatchNorm 倒平方根计算；该行若包含转换内部调用，`and_bb` 共 **146,981,568** 次，各任务分项见统计结果的 `and_detail`。
+ResNet 行的主表 AND 来自 BatchNorm 倒平方根计算；若包含转换及精确截断内部调用，`and_bb` 共 **729,821,904** 个 word 元素，其中截断内部为 **582,840,336**，各任务分项见统计结果的 `and_detail`。
 
-所有行定点小数位均为 18；推理均按单样本、输入与模型参数均秘密共享统计。
+所有行定点小数位均为 18；推理均按单样本统计。除 XGB 外，推理输入与模型参数均秘密共享；XGB 的特征和树分裂信息由各 PYU 持有，SPU 秘密合并叶选择与权重。
 
 - ResNet-50：输入 `1×3×224×224`，BatchNorm 统计量也秘密共享，输出 logits。
-- stax_nn：默认 `network_a / secureml`，输入 `1×28×28×1`，网络为 `784→128→128→10`，输出 logits。原示例在 CPU 上做训练后预测；本表通过统计入口将相同前向网络单独在 SPU 上执行，不计训练和 argmax。[重复测量](examples/python/ml/operation_counts/2026-10-22-aby3-fm64/stax_nn_inference/recheck_2026-10-22/)与初次计数一致。 训练使用实际 MNIST 60,000 样本、5 epochs、batch size 128、Momentum SGD（学习率 0.01、momentum 0.9），实际执行全部 2,345 次更新；按原脚本保留公开初始参数，随后状态秘密共享。总计为首个公开状态 batch + 2,339 个秘密状态 128 样本 batch + 5 个 96 样本末批；单 batch 行取后续秘密状态更新。数据来自本地 Keras MNIST 缓存，顺序可能与 TFDS 存储顺序不同，计数不受影响。
+- stax_nn：默认 `network_a / secureml`，输入 `1×28×28×1`，网络为 `784→128→128→10`，输出 logits。推理单独执行前向网络，不计训练和 argmax。完整训练统计对应 MNIST 60,000 样本、5 epochs、batch size 128、Momentum SGD（学习率 0.01、momentum 0.9）。本次精确截断执行三个固定计算图各一次，再按首个公开状态 batch + 2,339 个秘密状态 128 样本 batch + 5 个 96 样本末批推导总计，**没有重新执行完整 2,345 次训练**；单 batch 行取秘密状态 128 样本更新。三个图无数据依赖控制流，数据来自本地 Keras MNIST 缓存。
 - jax_lr：逻辑回归，100 个特征，推理输出 sigmoid 概率；采用 SPU 默认 Taylor exp（8 次平方）及 2 轮 Goldschmidt。完整训练使用原 `fit_manual_grad(use_cache=False)`：100,000 个样本、10 epochs、每 epoch 10 个 batch、batch size 10,000、学习率 0.1；数据与标签秘密共享，权重按原函数公开零初始化。单 batch 行使用秘密共享的输入权重，七项计数均与完整训练的 1/100 一致。
 - DecisionTreeClassifier：原 SML 示例配置，深度 3、199 个二值特征、3 类、15 个树节点；源码固定为 SML 移除前的提交 `84965d67d4737a81ff7ec96d214b927b7804b5a9`。推理行使用 Boolean 输入及秘密共享 float32 树，只计单样本 `predict`。训练行使用原 Iris 实验的 150 个样本，二值特征与标签均秘密共享，完整运行 `fit(sample_weight=None)` 并输出状态 `T/F`；特征二值化和训练后评估不计入。
+- jax_kmeans：原示例的两方各 30 个二维样本、2 个簇、10 轮拟合；初始中心索引公开。单样本推理为新增入口，以秘密分享的样本和已拟合中心计算平方欧氏距离及 argmin，不含拟合。
+- ss_xgb：原示例的乳腺癌数据 569 样本、30 特征、3 棵树、深度 3、4 个 bucket，单样本推理使用训练集第一行。表格只统计 SPU 上的算子；树结构与本地叶选择由 PYU 处理，不计 PYU 运算。训练统计包含训练期间的树预测，不含独立推理或后续验证。训练数据 AUC 为 **0.9953**，单样本结果与重构模型的 CPU 计算一致。
+- jax_svm：原示例乳腺癌训练集 455 样本、30 特征，按仓库测试运行 **5 epochs**（不是示例默认 1,000 epochs）；单样本推理为新增 ABY3 调用原 `predict`，使用 CPU 拟合的秘密权重。训练输出与 CPU 在 atol=rtol=0.02 下通过核对。
+- haiku_lstm：原示例的序列长度 64、隐藏层 32、batch size 8，分别统计公开初始模型和优化器状态的首个 Adam 更新，以及模型和优化器矩秘密共享的第二次更新（Adam 计数器公开，首步状态由 CPU 准备）；不是完整 2,001 步训练。推理为新增的单样本完整序列前向调用，模型和输入秘密共享，使用初始化参数。两次训练协议均完成且 trace 与 profile 一致，但部分更新参数与 CPU 的最大绝对误差分别为 **0.0304** 和 **0.0343**，未通过 atol=rtol=0.02 数值核对；推理最大误差为 **0.00154**，通过核对。
 
-Stax 完整训练数值对照通过：最终 MNIST 测试准确率为 **96.45%**，CPU 对照为 **96.49%**。训练后的测试评估在 CPU 上进行，不计入表中。[完整训练、每轮评估及 batch 分项](examples/python/ml/operation_counts/2026-10-22-aby3-fm64/stax_nn_train/)、[完整训练复现入口](examples/python/ml/profile_stax_training.py)、[训练汇总与交叉核对](examples/python/ml/summarize_stax_training.py)。
+Stax 精确截断的三个 batch 样本均完成协议执行并匹配运行时 profile；首个更新的 CPU 最大绝对误差为 **0.000608**。本次未运行完整训练或计算最终测试准确率。[批次 trace 和推导验证](examples/python/ml/operation_counts/2026-10-30-aby3-exact-fm64/stax_nn_train/)、[训练复现入口](examples/python/ml/profile_stax_training.py)、[批次统计汇总](examples/python/ml/summarize_stax_samples.py)。
 
-决策树训练的协议执行完整，计数与运行时 profile 一致，但 **18 位小数下训练准确率为 33.33%，CPU 浮点版为 97.33%，数值验证未通过**；20 位小数复测也为 33.33%。已复现浮点节点索引更新的 1 LSB 截断偏差会使精确相等判断失败，另有 18 位下 Gini 除法归一化范围问题。训练行保留实际执行计数，诊断和失败输出见 [训练结果与正确性记录](examples/python/ml/operation_counts/2026-10-22-aby3-fm64/decision_tree_train/validation.json)。
+决策树精确截断训练的协议执行完整，计数与运行时 profile 一致；训练后的 Iris 准确率与 CPU 均为 **97.33%**，预测完全一致。结果见 [训练 metadata](examples/python/ml/operation_counts/2026-10-30-aby3-exact-fm64/decision_tree_train/metadata.json)。
 
-[ResNet 统计结果与 trace](examples/python/ml/flax_resnet/operation_counts/2026-10-22-aby3-fm64/)、[ResNet 复现脚本](examples/python/ml/flax_resnet/profile_operation_counts.py)。
-[新增任务统计结果、源码快照与 trace](examples/python/ml/operation_counts/2026-10-22-aby3-fm64/)、[新增任务复现脚本](examples/python/ml/profile_task_operation_counts.py)、[统一计数脚本](examples/python/ml/flax_resnet/summarize_operation_counts.py)。
+[ResNet 统计结果与 trace](examples/python/ml/flax_resnet/operation_counts/2026-10-30-aby3-exact-fm64/)、[ResNet 复现脚本](examples/python/ml/flax_resnet/profile_operation_counts.py)。
+[任务统计结果、源码快照与 trace](examples/python/ml/operation_counts/2026-10-30-aby3-exact-fm64/)、[任务复现脚本](examples/python/ml/profile_task_operation_counts.py)、[统一计数脚本](examples/python/ml/flax_resnet/summarize_operation_counts.py)。这些脚本需使用 [实验构建及补丁](examples/python/ml/benchmarks/ppml-exact-5m-64worker-2026-10-23/) 而非默认 ABY3 构建。
+[四个新增示例的验证记录](examples/python/ml/operation_counts/2026-10-30-aby3-exact-fm64/extra_ppml_validation.json)、[K-Means/SVM/LSTM 采集入口](examples/python/ml/profile_extra_ppml.py)、[XGB 采集入口](examples/python/ml/profile_extra_xgb.py)及[XGB 汇总入口](examples/python/ml/summarize_extra_xgb.py)。XGB 使用本机 BRPC 和两个 PYU，其余新增任务使用三方 FactoryMem；两者均只统计 rank 0 的 SPU 操作。
 
 
 ### PPML Runtime Benchmark
@@ -501,8 +515,7 @@ ABY3 使用精确 `A2B → ARShiftB → B2A` 截断，SPDZwise RING 使用默认
 初次完整实验的 **112 次执行、336 条逐方记录**全部通过核对，七个任务的两协议
 最终输出均逐元素一致。本次修改前/后补测三个推理任务，共 **48 次执行、144 条逐方记录**，
 也全部通过 CPU 数值核对，修改前后最终输出逐元素一致；主表中的最新数据取修改后组。
-决策树精确截断训练的 CPU 对照准确率均为 **97.33%**，与下方历史概率截断统计中的
-失败实验分开记录。ResNet 沿用原统计入口的合成图像/参数；DNN 训练使用真实 MNIST，
+决策树精确截断训练的 CPU 对照准确率均为 **97.33%**。ResNet 沿用原统计入口的合成图像/参数；DNN 训练使用真实 MNIST，
 其余任务的数据和规模与统计入口一致。本次不运行全数据集多 epoch 训练。
 
 [最新 Bit2A 分流结果与回归验证](examples/python/ml/benchmarks/b2a-bit2a-2026-10-23/RESULTS.md)、
