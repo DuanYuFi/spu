@@ -7,6 +7,17 @@ alias(
     actual = ":state",
 )
 
+spu_cc_test(
+    name = "dzkp_test",
+    srcs = ["dzkp_test.cc"],
+    deps = [
+        ":state", ":io", ":protocol",
+        "//libspu/mpc:api",
+        "//libspu/mpc/common:pv2k",
+        "//libspu/mpc/utils:simulate",
+    ],
+)
+
 spu_cc_library(
     name = "replicated",
     srcs = ["replicated.cc"],
@@ -25,6 +36,7 @@ spu_cc_library(
     srcs = [
         "arithmetic.cc",
         "boolean.cc",
+        "dzkp.cc",
         "conversion.cc",
         "correlated_randomness.cc",
         "state.cc",
@@ -36,6 +48,7 @@ spu_cc_library(
     hdrs = [
         "arithmetic.h",
         "boolean.h",
+        "dzkp.h",
         "conversion.h",
         "correlated_randomness.h",
         "state.h",

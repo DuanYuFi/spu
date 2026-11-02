@@ -108,6 +108,9 @@ void convertFromPB(const pb::RuntimeConfig& src, RuntimeConfig& dst) {
   dst.trunc_allow_msb_error = src.trunc_allow_msb_error();
   dst.spdzwise_config.domain =
       SpdzWiseConfig::Domain(src.spdzwise_config().domain());
+  dst.spdzwise_config.boolean_verification =
+      SpdzWiseConfig::BooleanVerification(
+          src.spdzwise_config().boolean_verification());
   dst.spdzwise_config.check_threshold =
       src.spdzwise_config().check_threshold()
           ? src.spdzwise_config().check_threshold()
@@ -208,6 +211,9 @@ void convertToPB(const RuntimeConfig& src, pb::RuntimeConfig& dst) {
   }
   dst.set_trunc_allow_msb_error(src.trunc_allow_msb_error);
   if (src.protocol == ProtocolKind::SPDZWISE) {
+    dst.mutable_spdzwise_config()->set_boolean_verification(
+        pb::SpdzWiseConfig::BooleanVerification(
+            src.spdzwise_config.boolean_verification));
     dst.mutable_spdzwise_config()->set_domain(
         pb::SpdzWiseConfig::Domain(src.spdzwise_config.domain));
     dst.mutable_spdzwise_config()->set_check_threshold(
@@ -309,6 +315,8 @@ std::string RuntimeConfig::DumpToString() const {
   if (this->protocol == ProtocolKind::SPDZWISE) {
     ss += "\nspdzwise_config {\n  domain: ";
     ss += magic_enum::enum_name(this->spdzwise_config.domain);
+    ss += "\n  boolean_verification: ";
+    ss += magic_enum::enum_name(this->spdzwise_config.boolean_verification);
     ss += "\n  check_threshold: " +
           std::to_string(this->spdzwise_config.check_threshold
                              ? this->spdzwise_config.check_threshold

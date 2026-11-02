@@ -45,9 +45,10 @@ class MulA1BTestAccess {
     auto r = generate(s, b.shape());
     if (kind == 0) corruptMac(s, party, false);
     if (kind == 1) {
-      auto& t = s->boolean_->pending_.front();
-      if (s->rank() == party) t[2][0] ^= 1;
-      if (s->rank() == (party + 2) % 3) t[2][1] ^= 1;
+      auto& t = s->boolean_->dzkp_ ? s->boolean_->dzkp_->records_.front()[2]
+                                   : s->boolean_->pending_.front()[2];
+      if (s->rank() == party) t[0] ^= 1;
+      if (s->rank() == (party + 2) % 3) t[1] ^= 1;
     }
     if (kind == 2 && s->rank() == party)
       r.boolean.data<spdzwise::RepShare>()[0][0] ^= 1;
@@ -60,9 +61,14 @@ class MulA1BTestAccess {
   }
 };
 namespace {
+class BooleanBackendTest
+    : public ::testing::TestWithParam<SpdzWiseConfig::BooleanVerification> {};
+using RingDaBit = BooleanBackendTest;
+using RingMulA1B = BooleanBackendTest;
 RuntimeConfig Config() {
   RuntimeConfig c(SPDZWISE, FM64);
   c.spdzwise_config.domain = SpdzWiseConfig::RING;
+  c.spdzwise_config.boolean_verification = BooleanBackendTest::GetParam();
   return c;
 }
 void Begin(SpdzWiseState* s) {
@@ -116,7 +122,7 @@ void CheckAuthentication(const std::vector<Shares>& outputs, bool is_bit) {
     }
   }
 }
-TEST(RingDaBit, DomainsMacFreshCallsAndTruncationInterleave) {
+TEST_P(RingDaBit, DomainsMacFreshCallsAndTruncationInterleave) {
   for (int64_t n : {0, 1, 65, 129}) {
     const auto results = utils::simulate(
         3, [&](const std::shared_ptr<yacl::link::Context>& link) {
@@ -172,7 +178,7 @@ TEST(RingDaBit, DomainsMacFreshCallsAndTruncationInterleave) {
     }
   }
 }
-TEST(RingMulA1B, ValuesShapesStridesAndCheckedOutput) {
+TEST_P(RingMulA1B, ValuesShapesStridesAndCheckedOutput) {
   for (const Shape& shape :
        {Shape{0}, Shape{}, Shape{65}, Shape{3, 43}, Shape{1025}}) {
     for (bool strided : {false, true}) {
@@ -245,7 +251,7 @@ TEST(RingMulA1B, ValuesShapesStridesAndCheckedOutput) {
     }
   }
 }
-TEST(RingMulA1B, InvalidArgumentsAbortAndLifecycle) {
+TEST_P(RingMulA1B, InvalidArgumentsAbortAndLifecycle) {
   for (int kind = 0; kind < 5; ++kind) {
     utils::simulate(3, [&](const auto& link) {
       SPUContext ctx(Config(), link);
@@ -268,7 +274,7 @@ TEST(RingMulA1B, InvalidArgumentsAbortAndLifecycle) {
     });
   }
 }
-TEST(RingMulA1B, GenericDispatchAndOutputLifecycle) {
+TEST_P(RingMulA1B, GenericDispatchAndOutputLifecycle) {
   for (bool reverse : {false, true}) {
     utils::simulate(3, [&](const auto& link) {
       SPUContext ctx(Config(), link);
@@ -292,7 +298,7 @@ TEST(RingMulA1B, GenericDispatchAndOutputLifecycle) {
     });
   }
 }
-TEST(RingMulA1B, PendingBooleanCheckedBeforeOpening) {
+TEST_P(RingMulA1B, PendingBooleanCheckedBeforeOpening) {
   utils::simulate(3, [&](const auto& link) {
     SPUContext ctx(Config(), link);
     registerArithmeticPrototype(&ctx, link);
@@ -313,7 +319,7 @@ TEST(RingMulA1B, PendingBooleanCheckedBeforeOpening) {
     guard.commit();
   });
 }
-TEST(RingMulA1B, RejectsMaterialBooleanOpeningAndProductFaults) {
+TEST_P(RingMulA1B, RejectsMaterialBooleanOpeningAndProductFaults) {
   for (size_t party = 0; party < 3; ++party)
     for (int kind = 0; kind < 4; ++kind) {
       utils::simulate(3, [&](const auto& link) {
@@ -377,7 +383,7 @@ class Bit2AFaultChannel : public yacl::link::transport::IChannel {
     inner_->SetChunkParallelSendSize(s);
   }
 };
-TEST(RingMulA1B, RejectsOpeningWireEquivocation) {
+TEST_P(RingMulA1B, RejectsOpeningWireEquivocation) {
   for (size_t party = 0; party < 3; ++party) {
     utils::simulate(3, [&](const auto& base) {
       auto active = std::make_shared<bool>(false);
@@ -411,5 +417,11 @@ TEST(RingMulA1B, RejectsOpeningWireEquivocation) {
     });
   }
 }
+INSTANTIATE_TEST_SUITE_P(Backends, RingDaBit,
+                         ::testing::Values(SpdzWiseConfig::ABFL,
+                                           SpdzWiseConfig::DZKP_USS23));
+INSTANTIATE_TEST_SUITE_P(Backends, RingMulA1B,
+                         ::testing::Values(SpdzWiseConfig::ABFL,
+                                           SpdzWiseConfig::DZKP_USS23));
 }  // namespace
 }  // namespace spu::mpc::spdzwise::ring

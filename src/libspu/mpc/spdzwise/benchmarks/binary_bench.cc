@@ -4,10 +4,12 @@
 // You may obtain a copy of the License at
 // http://www.apache.org/licenses/LICENSE-2.0
 
+#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <mutex>
 
 #include "libspu/mpc/aby3/protocol.h"
@@ -20,10 +22,6 @@
 
 namespace spu::mpc::spdzwise {
 namespace {
-constexpr int64_t kWidth = 65536;
-constexpr int64_t kDepth = 16;
-constexpr size_t kBits = kWidth * kDepth * 64;
-constexpr int kRepetitions = 7;
 
 // Fully specified reproducible plaintext workload, not cryptographic
 // randomness.
@@ -57,14 +55,16 @@ struct Result {
   NdArrayRef output;
 };
 
-void Run(bool native_aby3) {
+void Run(bool native_aby3, bool dzkp, int64_t width, int64_t depth,
+         int repetitions) {
+  const size_t bits = width * depth * 64;
   SpdzWiseIo io(FM64, 3);
   std::vector<std::vector<NdArrayRef>> shares;
-  std::vector<uint64_t> expected(kWidth, ~uint64_t{0});
-  for (int64_t layer = 0; layer <= kDepth; ++layer) {
-    NdArrayRef input(makeType<RingTy>(FM64), {kWidth});
-    for (int64_t i = 0; i < kWidth; ++i) {
-      const auto word = InputWord(layer * kWidth + i);
+  std::vector<uint64_t> expected(width, ~uint64_t{0});
+  for (int64_t layer = 0; layer <= depth; ++layer) {
+    NdArrayRef input(makeType<RingTy>(FM64), {width});
+    for (int64_t i = 0; i < width; ++i) {
+      const auto word = InputWord(layer * width + i);
       input.data<uint64_t>()[i] = word;
       expected[i] &= word;
     }
@@ -74,13 +74,14 @@ void Run(bool native_aby3) {
       << std::fixed << std::setprecision(6)
       << "protocol,width,depth,word_ands,bit_ands,bucket_size,iteration,rank,"
          "online_ms,verify_ms,total_ms,online_bytes,verify_bytes,checks\n";
-  for (int iteration = 0; iteration <= kRepetitions; ++iteration) {
+  for (int iteration = 0; iteration <= repetitions; ++iteration) {
     Barrier barrier;
     const auto results = utils::simulate(3, [&](const auto& link) {
       RuntimeConfig config;
       config.protocol = native_aby3 ? ABY3 : SPDZWISE;
       config.field = FM64;
       config.fxp_fraction_bits = 16;
+      config.spdzwise_config.boolean_verification = dzkp ? SpdzWiseConfig::DZKP_USS23 : SpdzWiseConfig::ABFL;
       SPUContext ctx(config, link);
       if (native_aby3) {
         regAby3Protocol(&ctx, link);
@@ -92,7 +93,7 @@ void Run(bool native_aby3) {
       ProtocolRunGuard guard(&ctx);
       std::vector<Value> inputs;
       std::vector<std::string> names;
-      for (int64_t layer = 0; layer <= kDepth; ++layer) {
+      for (int64_t layer = 0; layer <= depth; ++layer) {
         // The external XOR shares have the same replicated layout in both
         // protocols. Only benchmark type adaptation occurs outside timing.
         auto share = shares[layer][link->Rank()];
@@ -101,7 +102,7 @@ void Run(bool native_aby3) {
         names.push_back(std::to_string(layer));
       }
       if (state) {
-        state->begin(ExecutableProto("abfl_c2", names, {"z"}, "benchmark"),
+        state->begin(ExecutableProto("binary_and", names, {"z"}, "benchmark"),
                      inputs);
         for (auto& input : inputs) input = import_s(&ctx, input);
       }
@@ -119,13 +120,16 @@ void Run(bool native_aby3) {
         bytes = stats->sent_bytes.load() - before;
       };
       phase(result.online_ms, result.online_bytes, [&] {
-        for (int64_t layer = 0; layer < kDepth; ++layer) {
+        for (int64_t layer = 0; layer < depth; ++layer) {
           z = dynDispatch(&ctx, "and_bb", z, inputs[layer + 1]);
         }
       });
-      SPU_ENFORCE(result.online_bytes == kWidth * kDepth * sizeof(uint64_t));
+      const auto and_bytes = width * depth * sizeof(uint64_t);
+      // DZKP_USS23 also binds the online frame and agrees its validity with peers.
+      SPU_ENFORCE(dzkp ? result.online_bytes >= and_bytes
+                       : result.online_bytes == and_bytes);
       if (state) {
-        SPU_ENFORCE(state->pendingBooleanBits() == kBits);
+        SPU_ENFORCE(state->pendingBooleanBits() == bits);
         SPU_ENFORCE(state->booleanChecks() == 0);
         phase(result.verify_ms, result.verify_bytes,
               [&] { state->finalize(); });
@@ -135,7 +139,8 @@ void Run(bool native_aby3) {
         const auto before_export = stats->sent_bytes.load();
         state->prepareOutputs(&ctx, {"z"}, {z});
         guard.commit();
-        SPU_ENFORCE(stats->sent_bytes.load() == before_export);
+        // DZKP_USS23 agrees empty-queue metadata at the output barrier.
+        if (!dzkp) SPU_ENFORCE(stats->sent_bytes.load() == before_export);
         SPU_ENFORCE(state->booleanChecks() == 1);
         result.output = state->exportedValue("z").data();
       } else {
@@ -149,7 +154,7 @@ void Run(bool native_aby3) {
       output.push_back(result.output);
     }
     const auto actual = io.fromShares(output);
-    for (int64_t i = 0; i < kWidth; ++i) {
+    for (int64_t i = 0; i < width; ++i) {
       SPU_ENFORCE(actual.data<uint64_t>()[i] == expected[i],
                   "C2 output mismatch at {}", i);
     }
@@ -158,9 +163,14 @@ void Run(bool native_aby3) {
       const auto& r = results[rank];
       online_max = std::max(online_max, r.online_ms);
       verify_max = std::max(verify_max, r.verify_ms);
-      std::cout << (native_aby3 ? "aby3-boolean," : "spdzwise-abfl,") << kWidth
-                << ',' << kDepth << ',' << kWidth * kDepth << ',' << kBits
-                << ',' << (native_aby3 ? 0 : AbflBucketSize(kWidth * kDepth))
+      std::cout << (native_aby3 ? "aby3-boolean,"
+                    : dzkp      ? "spdzwise-dzkp-uss23,"
+                                : "spdzwise-abfl,")
+                << width << ',' << depth << ',' << width * depth << ',' << bits
+                << ','
+                << (native_aby3 || dzkp ? 0
+                                        : AbflBucketSize(std::max<int64_t>(
+                                              1024, width * depth)))
                 << ',' << iteration << ',' << rank << ',' << r.online_ms << ','
                 << r.verify_ms << ',' << r.online_ms + r.verify_ms << ','
                 << r.online_bytes << ',' << r.verify_bytes << ","
@@ -170,7 +180,7 @@ void Run(bool native_aby3) {
     std::cerr << "iteration " << iteration
               << (iteration == 0 ? " (warmup)" : "")
               << ": online_max_ms=" << online_max
-              << ", verify_max_ms=" << verify_max << "; checked all " << kWidth
+              << ", verify_max_ms=" << verify_max << "; checked all " << width
               << " outputs\n";
   }
 }
@@ -178,7 +188,37 @@ void Run(bool native_aby3) {
 }  // namespace spu::mpc::spdzwise
 
 int main(int argc, char** argv) {
-  SPU_ENFORCE(argc == 1 || (argc == 2 && std::string_view(argv[1]) == "--aby3"),
-              "usage: binary_bench [--aby3]");
-  spu::mpc::spdzwise::Run(argc == 2);
+  bool native_aby3 = false, dzkp = false;
+  int64_t width = 65536, depth = 16, repetitions = 7;
+  for (int i = 1; i < argc; ++i) {
+    const std::string_view arg(argv[i]);
+    if (arg == "--aby3") {
+      native_aby3 = true;
+    } else if (arg == "--dzkp-uss23") {
+      dzkp = true;
+    } else {
+      SPU_ENFORCE(
+          (arg == "--width" || arg == "--depth" || arg == "--repetitions") &&
+              i + 1 < argc,
+          "usage: binary_bench [--aby3|--dzkp-uss23] [--width N] "
+          "[--depth N] [--repetitions N]");
+      const std::string_view value(argv[++i]);
+      int64_t n = 0;
+      const auto parsed =
+          std::from_chars(value.data(), value.data() + value.size(), n);
+      SPU_ENFORCE(parsed.ec == std::errc{} &&
+                      parsed.ptr == value.data() + value.size() && n > 0,
+                  "expected positive integer for {}", arg);
+      if (arg == "--width") width = n;
+      if (arg == "--depth") depth = n;
+      if (arg == "--repetitions") repetitions = n;
+    }
+  }
+  SPU_ENFORCE(!(native_aby3 && dzkp), "choose one Boolean protocol");
+  SPU_ENFORCE(depth < std::numeric_limits<int64_t>::max() / 64 &&
+                  width <= std::numeric_limits<int64_t>::max() / (64 * depth) &&
+                  repetitions < std::numeric_limits<int>::max(),
+              "benchmark size overflow");
+  spu::mpc::spdzwise::Run(native_aby3, dzkp, width, depth,
+                          static_cast<int>(repetitions));
 }

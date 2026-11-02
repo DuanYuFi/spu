@@ -1,0 +1,278 @@
+[
+  {
+    "protocol": "aby3-boolean",
+    "width": 1024,
+    "depth": 1,
+    "bit_ands": 65536,
+    "validated_iterations": 4,
+    "validated_output_words_per_iteration": 1024,
+    "phases": {
+      "online_ms": {
+        "median_ms": 0.123645,
+        "min_ms": 0.112862,
+        "max_ms": 0.145642
+      },
+      "verify_ms": {
+        "median_ms": 0.0,
+        "min_ms": 0.0,
+        "max_ms": 0.0
+      },
+      "total_ms": {
+        "median_ms": 0.123645,
+        "min_ms": 0.112862,
+        "max_ms": 0.145642
+      }
+    },
+    "bytes_per_party_max": {
+      "online_bytes": 8192,
+      "verify_bytes": 0
+    },
+    "samples": [
+      {
+        "online_ms": 0.123645,
+        "verify_ms": 0.0,
+        "total_ms": 0.123645
+      },
+      {
+        "online_ms": 0.145642,
+        "verify_ms": 0.0,
+        "total_ms": 0.145642
+      },
+      {
+        "online_ms": 0.112862,
+        "verify_ms": 0.0,
+        "total_ms": 0.112862
+      }
+    ]
+  },
+  {
+    "protocol": "spdzwise-abfl",
+    "width": 1024,
+    "depth": 1,
+    "bit_ands": 65536,
+    "validated_iterations": 4,
+    "validated_output_words_per_iteration": 1024,
+    "phases": {
+      "online_ms": {
+        "median_ms": 0.062338,
+        "min_ms": 0.062075,
+        "max_ms": 0.064563
+      },
+      "verify_ms": {
+        "median_ms": 1.471774,
+        "min_ms": 1.454224,
+        "max_ms": 1.578192
+      },
+      "total_ms": {
+        "median_ms": 1.533849,
+        "min_ms": 1.5187869999999999,
+        "max_ms": 1.64053
+      }
+    },
+    "bytes_per_party_max": {
+      "online_bytes": 8192,
+      "verify_bytes": 427322
+    },
+    "samples": [
+      {
+        "online_ms": 0.062338,
+        "verify_ms": 1.578192,
+        "total_ms": 1.64053
+      },
+      {
+        "online_ms": 0.064563,
+        "verify_ms": 1.454224,
+        "total_ms": 1.5187869999999999
+      },
+      {
+        "online_ms": 0.062075,
+        "verify_ms": 1.471774,
+        "total_ms": 1.533849
+      }
+    ]
+  },
+  {
+    "protocol": "spdzwise-dzkp-uss23",
+    "width": 1024,
+    "depth": 1,
+    "bit_ands": 65536,
+    "validated_iterations": 4,
+    "validated_output_words_per_iteration": 1024,
+    "phases": {
+      "online_ms": {
+        "median_ms": 0.15541,
+        "min_ms": 0.139423,
+        "max_ms": 0.25222
+      },
+      "verify_ms": {
+        "median_ms": 3.704352,
+        "min_ms": 3.704016,
+        "max_ms": 5.102004
+      },
+      "total_ms": {
+        "median_ms": 3.859426,
+        "min_ms": 3.843775,
+        "max_ms": 5.354224
+      }
+    },
+    "bytes_per_party_max": {
+      "online_bytes": 8757,
+      "verify_bytes": 10064
+    },
+    "samples": [
+      {
+        "online_ms": 0.25222,
+        "verify_ms": 5.102004,
+        "total_ms": 5.354224
+      },
+      {
+        "online_ms": 0.139423,
+        "verify_ms": 3.704352,
+        "total_ms": 3.843775
+      },
+      {
+        "online_ms": 0.15541,
+        "verify_ms": 3.704016,
+        "total_ms": 3.859426
+      }
+    ]
+  },
+  {
+    "protocol": "aby3-boolean",
+    "width": 1024,
+    "depth": 16,
+    "bit_ands": 1048576,
+    "validated_iterations": 4,
+    "validated_output_words_per_iteration": 1024,
+    "phases": {
+      "online_ms": {
+        "median_ms": 0.910093,
+        "min_ms": 0.829558,
+        "max_ms": 1.161183
+      },
+      "verify_ms": {
+        "median_ms": 0.0,
+        "min_ms": 0.0,
+        "max_ms": 0.0
+      },
+      "total_ms": {
+        "median_ms": 0.910093,
+        "min_ms": 0.829558,
+        "max_ms": 1.161183
+      }
+    },
+    "bytes_per_party_max": {
+      "online_bytes": 131072,
+      "verify_bytes": 0
+    },
+    "samples": [
+      {
+        "online_ms": 0.910093,
+        "verify_ms": 0.0,
+        "total_ms": 0.910093
+      },
+      {
+        "online_ms": 1.161183,
+        "verify_ms": 0.0,
+        "total_ms": 1.161183
+      },
+      {
+        "online_ms": 0.829558,
+        "verify_ms": 0.0,
+        "total_ms": 0.829558
+      }
+    ]
+  },
+  {
+    "protocol": "spdzwise-abfl",
+    "width": 1024,
+    "depth": 16,
+    "bit_ands": 1048576,
+    "validated_iterations": 4,
+    "validated_output_words_per_iteration": 1024,
+    "phases": {
+      "online_ms": {
+        "median_ms": 1.143601,
+        "min_ms": 0.950713,
+        "max_ms": 1.252373
+      },
+      "verify_ms": {
+        "median_ms": 14.286625,
+        "min_ms": 13.237246,
+        "max_ms": 15.308924
+      },
+      "total_ms": {
+        "median_ms": 15.430226000000001,
+        "min_ms": 14.187959000000001,
+        "max_ms": 16.561297
+      }
+    },
+    "bytes_per_party_max": {
+      "online_bytes": 131072,
+      "verify_bytes": 5113050
+    },
+    "samples": [
+      {
+        "online_ms": 0.950713,
+        "verify_ms": 13.237246,
+        "total_ms": 14.187959000000001
+      },
+      {
+        "online_ms": 1.252373,
+        "verify_ms": 15.308924,
+        "total_ms": 16.561297
+      },
+      {
+        "online_ms": 1.143601,
+        "verify_ms": 14.286625,
+        "total_ms": 15.430226000000001
+      }
+    ]
+  },
+  {
+    "protocol": "spdzwise-dzkp-uss23",
+    "width": 1024,
+    "depth": 16,
+    "bit_ands": 1048576,
+    "validated_iterations": 4,
+    "validated_output_words_per_iteration": 1024,
+    "phases": {
+      "online_ms": {
+        "median_ms": 4.336446,
+        "min_ms": 4.010696,
+        "max_ms": 4.375068
+      },
+      "verify_ms": {
+        "median_ms": 57.272754,
+        "min_ms": 55.082357,
+        "max_ms": 58.973918
+      },
+      "total_ms": {
+        "median_ms": 61.6092,
+        "min_ms": 59.093053000000005,
+        "max_ms": 63.348986
+      }
+    },
+    "bytes_per_party_max": {
+      "online_bytes": 140112,
+      "verify_bytes": 10820
+    },
+    "samples": [
+      {
+        "online_ms": 4.336446,
+        "verify_ms": 57.272754,
+        "total_ms": 61.6092
+      },
+      {
+        "online_ms": 4.010696,
+        "verify_ms": 55.082357,
+        "total_ms": 59.093053000000005
+      },
+      {
+        "online_ms": 4.375068,
+        "verify_ms": 58.973918,
+        "total_ms": 63.348986
+      }
+    ]
+  }
+]

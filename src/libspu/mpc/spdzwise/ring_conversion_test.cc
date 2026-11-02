@@ -19,22 +19,28 @@ namespace spu::mpc::spdzwise {
 class BooleanTestAccess {
  public:
   static void corrupt(SpdzWiseState* state, size_t party, bool consistent) {
-    auto& triple = state->boolean_->pending_batches_.front().front();
-    if (state->rank() == party) triple[2][0] ^= 1;
-    if (consistent && state->rank() == (party + 2) % 3) triple[2][1] ^= 1;
+    auto& triple = state->boolean_->dzkp_
+                       ? state->boolean_->dzkp_->records_.front()[2]
+                       : state->boolean_->pending_batches_.front().front()[2];
+    if (state->rank() == party) triple[0] ^= 1;
+    if (consistent && state->rank() == (party + 2) % 3) triple[1] ^= 1;
   }
   static void corruptMsb(SpdzWiseState* state, size_t party, bool consistent,
                          bool padding) {
     // Last layer exercises the new carry tree, including its padded SIMD lane.
-    auto& triple = state->boolean_->pending_batches_.back().back();
+    auto& triple = state->boolean_->dzkp_
+                       ? state->boolean_->dzkp_->records_.back()[2]
+                       : state->boolean_->pending_batches_.back().back()[2];
     const uint64_t bit = uint64_t{1} << (padding ? 63 : 0);
-    if (state->rank() == party) triple[2][0] ^= bit;
-    if (consistent && state->rank() == (party + 2) % 3) triple[2][1] ^= bit;
+    if (state->rank() == party) triple[0] ^= bit;
+    if (consistent && state->rank() == (party + 2) % 3) triple[1] ^= bit;
   }
   static void corruptBit(SpdzWiseState* state, size_t party, bool consistent) {
-    auto& triple = state->boolean_->pending_.front();
-    if (state->rank() == party) triple[2][0] ^= 1;
-    if (consistent && state->rank() == (party + 2) % 3) triple[2][1] ^= 1;
+    auto& triple = state->boolean_->dzkp_
+                       ? state->boolean_->dzkp_->records_.front()[2]
+                       : state->boolean_->pending_.front()[2];
+    if (state->rank() == party) triple[0] ^= 1;
+    if (consistent && state->rank() == (party + 2) % 3) triple[1] ^= 1;
   }
 };
 namespace ring {
@@ -69,14 +75,18 @@ class ConversionTestAccess {
       if (first) record[2] ^= 1;
       if (fault == 1 && second) record[3] ^= 1;
     } else if (fault < 4) {
-      auto& record = s->boolean_->pending_batches_.front().front();
-      if (first) record[2][0] ^= 1;
-      if (fault == 3 && second) record[2][1] ^= 1;
+      auto& record = s->boolean_->dzkp_
+                         ? s->boolean_->dzkp_->records_.front()[2]
+                         : s->boolean_->pending_batches_.front().front()[2];
+      if (first) record[0] ^= 1;
+      if (fault == 3 && second) record[1] ^= 1;
     } else if (fault == 5) {
       // The final SIMD block has one active lane; bit 63 is padding.
-      auto& record = s->boolean_->pending_batches_.front().back();
-      if (first) record[2][0] ^= uint64_t{1} << 63;
-      if (second) record[2][1] ^= uint64_t{1} << 63;
+      auto& record = s->boolean_->dzkp_
+                         ? s->boolean_->dzkp_->records_.back()[2]
+                         : s->boolean_->pending_batches_.front().back()[2];
+      if (first) record[0] ^= uint64_t{1} << 63;
+      if (second) record[1] ^= uint64_t{1} << 63;
     } else if (first) {
       // Alter the share encoded into the opening payload, after the AND
       // snapshots were frozen. Duplicate-holder checking must reject it.
@@ -92,9 +102,13 @@ class ConversionTestAccess {
 };
 }  // namespace ring
 namespace {
+class BooleanBackendTest
+    : public ::testing::TestWithParam<SpdzWiseConfig::BooleanVerification> {};
+using RingConversion = BooleanBackendTest;
 RuntimeConfig Config() {
   RuntimeConfig c(SPDZWISE, FM64);
   c.spdzwise_config.domain = SpdzWiseConfig::RING;
+  c.spdzwise_config.boolean_verification = BooleanBackendTest::GetParam();
   return c;
 }
 NdArrayRef Plain(int64_t n) {
@@ -112,7 +126,7 @@ void Begin(SpdzWiseState* state, const std::vector<Value>& inputs = {}) {
   for (size_t i = 0; i < names.size(); ++i) names[i] = std::to_string(i);
   state->begin(ExecutableProto("a2b-test", names, {"out"}, "test"), inputs);
 }
-TEST(RingConversion, BoundariesShapesStridesAndAccumulatedSmallCalls) {
+TEST_P(RingConversion, BoundariesShapesStridesAndAccumulatedSmallCalls) {
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   const std::vector<int64_t> sizes{0, 1, 63, 64, 65, 130, 1025};
   std::vector<NdArrayRef> plains;
@@ -165,7 +179,7 @@ TEST(RingConversion, BoundariesShapesStridesAndAccumulatedSmallCalls) {
   }
 }
 
-TEST(RingConversion, ArithmeticCompositionHighLimbsAndBooleanConsumer) {
+TEST_P(RingConversion, ArithmeticCompositionHighLimbsAndBooleanConsumer) {
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   const auto plain = Plain(1025);
   const auto shares = io.toShares(plain, VIS_SECRET);
@@ -205,7 +219,7 @@ TEST(RingConversion, ArithmeticCompositionHighLimbsAndBooleanConsumer) {
     EXPECT_EQ(msb.data<uint64_t>()[i], (x * x) >> 63);
   }
 }
-TEST(RingConversion, WrongDomainSessionAndLifecycleRejected) {
+TEST_P(RingConversion, WrongDomainSessionAndLifecycleRejected) {
   for (int fault = 0; fault < 4; ++fault) {
     utils::simulate(3, [&](const auto& link) {
       SPUContext ctx(Config(), link);
@@ -223,7 +237,7 @@ TEST(RingConversion, WrongDomainSessionAndLifecycleRejected) {
     });
   }
 }
-TEST(RingConversion, EmptyNeedsNoAndAndSmallCallUsesZeroPadding) {
+TEST_P(RingConversion, EmptyNeedsNoAndAndSmallCallUsesZeroPadding) {
   for (int64_t n : {0, 1}) {
     utils::simulate(3, [&](const auto& link) {
       SPUContext ctx(Config(), link);
@@ -239,7 +253,7 @@ TEST(RingConversion, EmptyNeedsNoAndAndSmallCallUsesZeroPadding) {
     });
   }
 }
-TEST(RingConversion, CorruptConversionAndRejectedAtEveryParty) {
+TEST_P(RingConversion, CorruptConversionAndRejectedAtEveryParty) {
   for (size_t party = 0; party < 3; ++party) {
     for (bool consistent : {false, true}) {
       utils::simulate(3, [&](const auto& link) {
@@ -254,7 +268,14 @@ TEST(RingConversion, CorruptConversionAndRejectedAtEveryParty) {
           state->finalize();
           FAIL() << "accepted corrupt conversion";
         } catch (const std::exception& e) {
-          EXPECT_NE(std::string(e.what()).find(consistent ? "ABFL sacrifice failed" : "Boolean replicated copies disagree"), std::string::npos);
+          EXPECT_NE(
+              std::string(e.what()).find(
+                  Config().spdzwise_config.boolean_verification !=
+                          SpdzWiseConfig::ABFL
+                      ? "DZKP_USS23"
+                      : (consistent ? "ABFL sacrifice failed"
+                                    : "Boolean replicated copies disagree")),
+              std::string::npos);
         }
         EXPECT_TRUE(state->failed());
         EXPECT_ANY_THROW(state->exportedValue("out"));
@@ -263,7 +284,7 @@ TEST(RingConversion, CorruptConversionAndRejectedAtEveryParty) {
   }
 }
 
-TEST(RingConversion, MsbBoundariesShapesStridesAndBooleanOutput) {
+TEST_P(RingConversion, MsbBoundariesShapesStridesAndBooleanOutput) {
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   const std::vector<int64_t> sizes{0, 1, 63, 64, 65, 130, 1025};
   std::vector<NdArrayRef> plains;
@@ -348,7 +369,7 @@ TEST(RingConversion, MsbBoundariesShapesStridesAndBooleanOutput) {
   }
 }
 
-TEST(RingConversion, MsbHalComparisonSecretAndPublicOperands) {
+TEST_P(RingConversion, MsbHalComparisonSecretAndPublicOperands) {
   constexpr int64_t n = 1025;
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   auto px = Plain(n), py = Plain(n);
@@ -410,7 +431,7 @@ TEST(RingConversion, MsbHalComparisonSecretAndPublicOperands) {
   }
 }
 
-TEST(RingConversion, MsbRejectsWrongDomainSessionAndLifecycle) {
+TEST_P(RingConversion, MsbRejectsWrongDomainSessionAndLifecycle) {
   for (int fault = 0; fault < 5; ++fault) {
     utils::simulate(3, [&](const auto& link) {
       auto config = Config();
@@ -429,7 +450,7 @@ TEST(RingConversion, MsbRejectsWrongDomainSessionAndLifecycle) {
   }
 }
 
-TEST(RingConversion, MsbRejectsCorruptCarryAndPaddingAtEveryParty) {
+TEST_P(RingConversion, MsbRejectsCorruptCarryAndPaddingAtEveryParty) {
   for (size_t party = 0; party < 3; ++party) {
     for (int fault = 0; fault < 3; ++fault) {
       utils::simulate(3, [&](const auto& link) {
@@ -448,7 +469,7 @@ TEST(RingConversion, MsbRejectsCorruptCarryAndPaddingAtEveryParty) {
   }
 }
 
-TEST(RingConversion, B2ACheckThresholdPreservesOpeningChecksAndGateCounts) {
+TEST_P(RingConversion, B2ACheckThresholdPreservesOpeningChecksAndGateCounts) {
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   const auto plain = Plain(65);
   const auto shares = io.toBooleanShares(plain, 64);
@@ -475,7 +496,7 @@ TEST(RingConversion, B2ACheckThresholdPreservesOpeningChecksAndGateCounts) {
     EXPECT_EQ(actual.data<uint64_t>()[i], plain.data<uint64_t>()[i]);
 }
 
-TEST(RingConversion, B2AWidthsShapesAndAuthenticatedOutput) {
+TEST_P(RingConversion, B2AWidthsShapesAndAuthenticatedOutput) {
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   struct Result {
     NdArrayRef internal, external;
@@ -551,7 +572,7 @@ TEST(RingConversion, B2AWidthsShapesAndAuthenticatedOutput) {
   }
 }
 
-TEST(RingConversion, B2ARoundtripConsumersAndFreshRepeatedMasks) {
+TEST_P(RingConversion, B2ARoundtripConsumersAndFreshRepeatedMasks) {
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   const auto plain = Plain(1025);
   const auto shares = io.toShares(plain, VIS_SECRET);
@@ -585,7 +606,7 @@ TEST(RingConversion, B2ARoundtripConsumersAndFreshRepeatedMasks) {
   }
 }
 
-TEST(RingConversion, B2AEmptyAndSmallCallsWithZeroPadding) {
+TEST_P(RingConversion, B2AEmptyAndSmallCallsWithZeroPadding) {
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   for (size_t width : {1U, 64U}) {
     for (int64_t n : {0, 1, 63, 64, 65, 320, 321}) {
@@ -626,7 +647,7 @@ TEST(RingConversion, B2AEmptyAndSmallCallsWithZeroPadding) {
   }
 }
 
-TEST(RingConversion, B2AOneBitRejectsUpstreamAndBeforeOpening) {
+TEST_P(RingConversion, B2AOneBitRejectsUpstreamAndBeforeOpening) {
   for (size_t party = 0; party < 3; ++party) {
     for (bool consistent : {false, true}) {
       utils::simulate(3, [&](const auto& link) {
@@ -652,7 +673,7 @@ TEST(RingConversion, B2AOneBitRejectsUpstreamAndBeforeOpening) {
   }
 }
 
-TEST(RingConversion, B2AInvalidInputAndLifecycleRejected) {
+TEST_P(RingConversion, B2AInvalidInputAndLifecycleRejected) {
   for (int fault = 0; fault < 6; ++fault) {
     utils::simulate(3, [&](const auto& link) {
       auto config = Config();
@@ -677,7 +698,7 @@ TEST(RingConversion, B2AInvalidInputAndLifecycleRejected) {
   }
 }
 
-TEST(RingConversion, B2ARejectsFaultsBeforeOpeningOrOutput) {
+TEST_P(RingConversion, B2ARejectsFaultsBeforeOpeningOrOutput) {
   for (int64_t count : {1, 1025}) {
     for (size_t party = 0; party < 3; ++party) {
       for (int fault = 0; fault < 6; ++fault) {
@@ -738,7 +759,7 @@ class B2AFaultChannel : public yacl::link::transport::IChannel {
     inner_->SetChunkParallelSendSize(s);
   }
 };
-TEST(RingConversion, B2ARejectsOpeningWireEquivocation) {
+TEST_P(RingConversion, B2ARejectsOpeningWireEquivocation) {
   for (size_t width : {1U, 64U}) {
     for (size_t party = 0; party < 3; ++party) {
       utils::simulate(3, [&](const auto& base) {
@@ -783,5 +804,8 @@ TEST(RingConversion, B2ARejectsOpeningWireEquivocation) {
     }
   }
 }
+INSTANTIATE_TEST_SUITE_P(Backends, RingConversion,
+                         ::testing::Values(SpdzWiseConfig::ABFL,
+                                           SpdzWiseConfig::DZKP_USS23));
 }  // namespace
 }  // namespace spu::mpc::spdzwise

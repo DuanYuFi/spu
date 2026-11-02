@@ -276,6 +276,10 @@ NdArrayRef SpdzWiseIo::fromShares(const std::vector<NdArrayRef>& shares) const {
 std::unique_ptr<IoInterface> makeSpdzWiseIo(const RuntimeConfig& config,
                                             size_t parties) {
   const auto conf = makeFullRuntimeConfig(config);
+  SPU_ENFORCE(
+      conf.spdzwise_config.boolean_verification == SpdzWiseConfig::ABFL ||
+          conf.spdzwise_config.boolean_verification == SpdzWiseConfig::DZKP_USS23,
+      "invalid SPDZWISE Boolean verification backend");
   switch (conf.spdzwise_config.domain) {
     case SpdzWiseConfig::FIELD:
       return std::make_unique<SpdzWiseIo>(conf.field, parties);

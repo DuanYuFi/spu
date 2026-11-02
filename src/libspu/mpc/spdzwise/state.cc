@@ -62,6 +62,10 @@ SpdzWiseState::SpdzWiseState(const RuntimeConfig& config,
   SPU_ENFORCE(link_ && link_->WorldSize() == 3,
               "SPDZWISE requires three parties");
   SPU_ENFORCE(config.field == FM64, "SPDZWISE requires FM64");
+  SPU_ENFORCE(
+      config.spdzwise_config.boolean_verification == SpdzWiseConfig::ABFL ||
+          config.spdzwise_config.boolean_verification == SpdzWiseConfig::DZKP_USS23,
+      "invalid SPDZWISE Boolean verification backend");
   SPU_ENFORCE(config.spdzwise_config.domain == SpdzWiseConfig::FIELD ||
                   config.spdzwise_config.domain == SpdzWiseConfig::RING,
               "invalid SPDZWISE arithmetic domain");
@@ -251,9 +255,11 @@ void SpdzWiseState::onBegin(const ExecutableProto& exec,
       check_prg_ = std::make_unique<PrgState>(link_);
     }
     boolean_ = std::make_unique<BooleanState>(
-        link_, [this](std::string_view operation) {
+        link_,
+        [this](std::string_view operation) {
           return session_ + "/" + tag(operation);
-        });
+        },
+        config_.spdzwise_config.boolean_verification);
     if (!isRing()) {
       key_ = RandomF61Rep(key_prg_.get(), 1)[0];
       checkCopies({key_});

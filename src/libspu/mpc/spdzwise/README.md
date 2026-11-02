@@ -7,6 +7,11 @@ an arithmetic development backend. There is no fallback to another protocol
 or plaintext. Functional execution support does not establish a composed
 malicious-security proof; the review obligations below remain open.
 
+`spdzwise_config.boolean_verification = DZKP_USS23` selects the final
+32/8 Fiat–Shamir verification backend with simultaneous provers and bounded
+batch aggregation. ABFL remains the default. See [protocol and security model](DZKP.md)
+and [validation](DZKP_VALIDATION.md).
+
 ## Arithmetic domain configuration and source layout
 
 The protocol name remains `SPDZWISE` in both domains. Configure the arithmetic
@@ -36,7 +41,9 @@ preserve the domain, which is also included in execution agreement.
   including `field::MulAA`, `field::MulAP` and field matrix multiplication.
 - `ring.h/.cc`, `ring_math.h`, `ring_type.h`, `ring_arithmetic.h`: independent
   128-bit arithmetic state, Protocol 9 checking, domain types and ring kernels.
-- `boolean.h/.cc`: shared ABFL implementation and Boolean kernel adapters.
+- `boolean.h/.cc`: Boolean kernel adapters and the default ABFL backend.
+- `dzkp.h/.cc`: DZKP_USS23 Efficient 3PC Fiat–Shamir binary verifier;
+  see [protocol mapping, configuration and security parameters](DZKP.md).
 - `correlated_randomness.h/.cc`: RING authenticated random-bit generation,
   private bit inputs, public challenges, bitness checks and scratch storage.
 - `conversion.h/.cc`: reserved checked field A2B/B2A registration; currently
@@ -389,6 +396,11 @@ separately, including copy/status exchanges. The earlier 23% estimate for a
 different zero checker does not apply.
 
 ## ABFL Boolean development prototype
+
+ABFL remains the default. Set `spdzwise_config.boolean_verification=DZKP_USS23` to
+select Efficient 3PC verification throughout the existing SpdzWise runtime,
+including conversion and PPML kernels. See [DZKP.md](DZKP.md) for the protocol,
+configuration and security assumptions. The description below concerns ABFL.
 
 The existing `registerArithmeticPrototype()` entrypoint also registers `p2b`,
 `and_bb`, `and_bp`, `xor_bb`, and `xor_bp`. This remains a C++ development

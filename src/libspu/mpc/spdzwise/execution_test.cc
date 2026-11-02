@@ -21,10 +21,14 @@
 namespace spu::device {
 namespace {
 
+class BooleanBackendTest
+    : public ::testing::TestWithParam<SpdzWiseConfig::BooleanVerification> {};
+using SpdzWiseExecution = BooleanBackendTest;
 RuntimeConfig Config() {
   RuntimeConfig config(SPDZWISE, FM64);
   config.spdzwise_config.domain = SpdzWiseConfig::RING;
   config.enable_type_checker = true;
+  config.spdzwise_config.boolean_verification = BooleanBackendTest::GetParam();
   return config;
 }
 
@@ -34,7 +38,7 @@ func.func @main(%x: tensor<4x!pphlo.secret<i64>>) -> tensor<4x!pphlo.secret<i64>
   return %y : tensor<4x!pphlo.secret<i64>>
 })";
 
-TEST(SpdzWiseExecution, CheckedOutputsAndInternalReuse) {
+TEST_P(SpdzWiseExecution, CheckedOutputsAndInternalReuse) {
   const auto config = Config();
   IoClient io(3, config);
   const xt::xarray<int64_t> plain = {-3, -1, 0, 5};
@@ -72,7 +76,7 @@ TEST(SpdzWiseExecution, CheckedOutputsAndInternalReuse) {
   }
 }
 
-TEST(SpdzWiseExecution, BoundedSignedComparisonAndBooleanOutput) {
+TEST_P(SpdzWiseExecution, BoundedSignedComparisonAndBooleanOutput) {
   IoClient io(3, Config());
   const xt::xarray<int64_t> x = {std::numeric_limits<int64_t>::min(),
                                  std::numeric_limits<int64_t>::max(), -1, 1};
@@ -107,7 +111,7 @@ func.func @main(%x: tensor<4x!pphlo.secret<i64>>, %y: tensor<4x!pphlo.secret<i64
   EXPECT_ANY_THROW(io.combineShares(reordered, &view));
 }
 
-TEST(SpdzWiseExecution, EmptyOutputsStillCheckAndCommit) {
+TEST_P(SpdzWiseExecution, EmptyOutputsStillCheckAndCommit) {
   IoClient io(3, Config());
   const xt::xarray<int64_t> plain = {-3, -1, 0, 5};
   const auto shares = io.makeShares(plain, VIS_SECRET);
@@ -130,7 +134,7 @@ func.func @main(%x: tensor<4x!pphlo.secret<i64>>) {
   });
 }
 
-TEST(SpdzWiseExecution, FixedPointPpmlComposition) {
+TEST_P(SpdzWiseExecution, FixedPointPpmlComposition) {
   IoClient io(3, Config());
   const xt::xarray<float> plain = {-0.5F, 0.0F, 0.5F, 1.0F};
   const auto shares = io.makeShares(plain, VIS_SECRET);
@@ -185,7 +189,7 @@ func.func @main(%x: tensor<4x!pphlo.secret<f32>>) -> (tensor<4x!pphlo.secret<f32
   }
 }
 
-TEST(SpdzWiseExecution, ExecutionFailurePoisonsSessionAndRevokesExports) {
+TEST_P(SpdzWiseExecution, ExecutionFailurePoisonsSessionAndRevokesExports) {
   IoClient io(3, Config());
   const xt::xarray<int64_t> plain = {-3, -1, 0, 5};
   const auto shares = io.makeShares(plain, VIS_SECRET);
@@ -205,7 +209,7 @@ TEST(SpdzWiseExecution, ExecutionFailurePoisonsSessionAndRevokesExports) {
   });
 }
 
-TEST(SpdzWiseExecution, FactoryRejectsIncompleteFieldAndUnsafeOptions) {
+TEST_P(SpdzWiseExecution, FactoryRejectsIncompleteFieldAndUnsafeOptions) {
   mpc::utils::simulate(3, [&](const auto& link) {
     auto config = Config();
     config.spdzwise_config.domain = SpdzWiseConfig::FIELD;
@@ -222,7 +226,7 @@ TEST(SpdzWiseExecution, FactoryRejectsIncompleteFieldAndUnsafeOptions) {
   });
 }
 
-TEST(SpdzWiseExecution, MacFailureBlocksPublicationAtEveryParty) {
+TEST_P(SpdzWiseExecution, MacFailureBlocksPublicationAtEveryParty) {
   IoClient io(3, Config());
   const xt::xarray<int64_t> plain = {-3, -1, 0, 5};
   const auto shares = io.makeShares(plain, VIS_SECRET);
@@ -248,5 +252,8 @@ TEST(SpdzWiseExecution, MacFailureBlocksPublicationAtEveryParty) {
   }
 }
 
+INSTANTIATE_TEST_SUITE_P(Backends, SpdzWiseExecution,
+                         ::testing::Values(SpdzWiseConfig::ABFL,
+                                           SpdzWiseConfig::DZKP_USS23));
 }  // namespace
 }  // namespace spu::device

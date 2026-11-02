@@ -1,0 +1,520 @@
+OpenJDK 64-Bit Server VM warning: Options -Xverify:none and -noverify were deprecated in JDK 13 and will likely be removed in a future release.
+Computing main repo mapping: 
+WARNING: For repository 'apple_support', the root module requires module version apple_support@1.24.5, but got apple_support@2.3.0 in the resolved dependency graph.
+WARNING: For repository 'rules_python', the root module requires module version rules_python@1.2.0, but got rules_python@1.6.3 in the resolved dependency graph.
+WARNING: For repository 'spdlog', the root module requires module version spdlog@1.14.1, but got spdlog@1.17.0 in the resolved dependency graph.
+WARNING: For repository 'abseil-cpp', the root module requires module version abseil-cpp@20240722.0, but got abseil-cpp@20250814.1 in the resolved dependency graph.
+WARNING: For repository 'googletest', the root module requires module version googletest@1.15.2, but got googletest@1.17.0 in the resolved dependency graph.
+Computing main repo mapping: 
+Loading: 
+Loading: 1 packages loaded
+Analyzing: target //spu:libspu (2 packages loaded, 0 targets configured)
+Analyzing: target //spu:libspu (2 packages loaded, 0 targets configured)
+
+Analyzing: target //spu:libspu (226 packages loaded, 4132 targets configured)
+
+Analyzing: target //spu:libspu (414 packages loaded, 22252 targets configured)
+
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/xla~/xla/hlo/evaluator/BUILD:32:11: in cc_library rule @@xla~//xla/hlo/evaluator:hlo_evaluator: Target '@@xla~//xla/hlo/evaluator:hlo_evaluator' violates visibility of target '@@abseil-cpp~//absl/base:endian'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms:operand_upcaster'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/expanders:bitcast_dtypes_expander'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/expanders:cholesky_expander'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/expanders:convolution_4d_expander'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/expanders:dot_decomposer'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/expanders:eigh_expander'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/expanders:qr_expander'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/expanders:real_imag_expander'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:algebraic_simplifier'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:batch_dot_simplification'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:convolution_group_converter'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:float_normalization'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:gather_simplifier'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:hlo_constant_folding'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:reshape_mover'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:result_caster'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:slice_sinker'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:sort_simplifier'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/hlo/transforms/simplifiers:zero_sized_hlo_elimination'. Continuing because --nocheck_visibility is active
+WARNING: /tmp/malicious-spu-bazel/ff5da2fc0e0582ebd502e259df291e2b/external/spulib~/libspu/compiler/front_end/BUILD.bazel:18:15: in cc_library rule @@spulib~//libspu/compiler/front_end:hlo_importer: Target '@@spulib~//libspu/compiler/front_end:hlo_importer' violates visibility of target '@@xla~//xla/service/gpu/transforms:dot_dimension_sorter'. Continuing because --nocheck_visibility is active
+INFO: Analyzed target //spu:libspu (416 packages loaded, 29305 targets configured).
+[2,162 / 5,196] [Prepa] Generating proto_library @spulib//libspu:spu_proto
+[5,029 / 5,219] Compiling external/spulib~/libspu/spu.pb.cc; 1s processwrapper-sandbox ... (12 actions, 11 running)
+[5,036 / 5,219] Compiling external/spulib~/libspu/spu.pb.cc; 2s processwrapper-sandbox ... (12 actions, 11 running)
+[5,047 / 5,219] Compiling external/spulib~/libspu/spu.pb.cc; 3s processwrapper-sandbox ... (13 actions, 12 running)
+[5,050 / 5,219] Compiling libspu/mpc/experimental/swift/hash_func.cc; 3s processwrapper-sandbox ... (13 actions, 12 running)
+[5,052 / 5,219] Compiling libspu/mpc/experimental/swift/hash_func.cc; 4s processwrapper-sandbox ... (13 actions, 12 running)
+INFO: From Compiling libspu/dialect/pphlo/IR/type_inference.cc:
+In file included from external/llvm-raw~~llvm~llvm-project/mlir/include/mlir/IR/MLIRContext.h:14,
+                 from external/llvm-raw~~llvm~llvm-project/mlir/include/mlir/IR/TypeSupport.h:16,
+                 from external/llvm-raw~~llvm~llvm-project/mlir/include/mlir/IR/Types.h:12,
+                 from external/llvm-raw~~llvm~llvm-project/mlir/include/mlir/IR/Value.h:16,
+                 from external/llvm-raw~~llvm~llvm-project/mlir/include/mlir/IR/BlockSupport.h:16,
+                 from external/llvm-raw~~llvm~llvm-project/mlir/include/mlir/IR/Block.h:16,
+                 from external/llvm-raw~~llvm~llvm-project/mlir/include/mlir/IR/Operation.h:16,
+                 from external/llvm-raw~~llvm~llvm-project/mlir/include/mlir/IR/TypeUtilities.h:16,
+                 from external/spulib~/libspu/dialect/pphlo/IR/type_inference.cc:15:
+In member function 'const llvm::ArrayRef<T>::value_type* llvm::ArrayRef<T>::end() const [with T = long int]',
+    inlined from 'llvm::SmallVector<long int> mlir::spu::pphlo::{anonymous}::inferShape(llvm::SmallVector<llvm::ArrayRef<long int> >)' at external/spulib~/libspu/dialect/pphlo/IR/type_inference.cc:32:45,
+    inlined from 'mlir::Type mlir::spu::pphlo::{anonymous}::inferPlainType(mlir::MLIRContext*, llvm::ArrayRef<mlir::Type>)' at external/spulib~/libspu/dialect/pphlo/IR/type_inference.cc:72:42,
+    inlined from 'mlir::Type mlir::spu::pphlo::{anonymous}::inferTypes(mlir::MLIRContext*, mlir::ValueRange::type_range)' at external/spulib~/libspu/dialect/pphlo/IR/type_inference.cc:90:33:
+external/llvm-raw~~llvm~llvm-project/llvm/include/llvm/ADT/ArrayRef.h:136:42: warning: '*(const llvm::ArrayRef<long int>*)((char*)&<unnamed> + offsetof(llvm::SmallVector<llvm::ArrayRef<long int>, 3>,llvm::SmallVector<llvm::ArrayRef<long int>, 3>::<unnamed>.llvm::SmallVectorStorage<llvm::ArrayRef<long int>, 3>::InlineElts[0])).llvm::ArrayRef<long int>::Length' may be used uninitialized [-Wmaybe-uninitialized]
+  136 |     iterator end() const { return Data + Length; }
+      |                                          ^~~~~~
+external/spulib~/libspu/dialect/pphlo/IR/type_inference.cc: In function 'mlir::Type mlir::spu::pphlo::{anonymous}::inferTypes(mlir::MLIRContext*, mlir::ValueRange::type_range)':
+external/spulib~/libspu/dialect/pphlo/IR/type_inference.cc:72:35: note: '<anonymous>' declared here
+   72 |   auto inferred_shape = inferShape(shapes);
+      |                         ~~~~~~~~~~^~~~~~~~
+[5,053 / 5,219] Compiling libspu/mpc/experimental/swift/hash_func.cc; 6s processwrapper-sandbox ... (12 actions, 11 running)
+[5,055 / 5,219] Compiling libspu/mpc/experimental/swift/hash_func.cc; 7s processwrapper-sandbox ... (12 actions, 11 running)
+[5,059 / 5,219] Compiling libspu/compiler/front_end/hlo_importer.cc; 6s processwrapper-sandbox ... (12 actions, 11 running)
+[5,065 / 5,219] Compiling libspu/compiler/front_end/hlo_importer.cc; 8s processwrapper-sandbox ... (13 actions, 12 running)
+[5,071 / 5,219] Compiling libspu/compiler/front_end/hlo_importer.cc; 10s processwrapper-sandbox ... (13 actions, 12 running)
+[5,078 / 5,219] Compiling libspu/compiler/front_end/hlo_importer.cc; 12s processwrapper-sandbox ... (13 actions, 12 running)
+[5,081 / 5,219] Compiling libspu/compiler/front_end/hlo_importer.cc; 13s processwrapper-sandbox ... (13 actions, 12 running)
+[5,083 / 5,219] Compiling libspu/compiler/front_end/hlo_importer.cc; 14s processwrapper-sandbox ... (12 actions, 11 running)
+[5,085 / 5,219] Compiling libspu/compiler/front_end/hlo_importer.cc; 15s processwrapper-sandbox ... (12 actions, 11 running)
+INFO: From Compiling libspu/compiler/front_end/hlo_importer.cc:
+In file included from external/xla~/xla/status_macros.h:32,
+                 from external/xla~/xla/util.h:50,
+                 from external/xla~/xla/primitive_util.h:37,
+                 from external/xla~/xla/comparison_util.h:28,
+                 from external/xla~/xla/hlo/ir/hlo_instruction.h:51,
+                 from external/xla~/xla/hlo/ir/hlo_casting_utils.h:29,
+                 from external/spulib~/libspu/compiler/front_end/hlo_importer.cc:17:
+external/xla~/xla/tsl/platform/errors.h: In function 'absl::lts_20250814::Status tsl::errors::Create(absl::lts_20250814::StatusCode, absl::lts_20250814::string_view, const std::unordered_map<std::__cxx11::basic_string<char>, std::__cxx11::basic_string<char> >&)':
+external/xla~/xla/tsl/platform/errors.h:154:17: warning: 'tsl::Status' is deprecated [-Wdeprecated-declarations]
+  154 |   Status status(code, message);
+      |                 ^~~~
+In file included from external/xla~/xla/tsl/platform/errors.h:35:
+external/xla~/xla/tsl/platform/status.h:57:22: note: declared here
+   57 | typedef absl::Status Status ABSL_DEPRECATE_AND_INLINE();
+      |                      ^~~~~~
+external/xla~/xla/comparison_util.h: In member function 'xla::Comparison::Type xla::Comparison::GetType() const':
+external/xla~/xla/comparison_util.h:115:12: warning: 'xla::Comparison::type_' is deprecated [-Wdeprecated-declarations]
+  115 |     return type_;
+      |            ^~~~~
+external/xla~/xla/comparison_util.h:225:29: note: declared here
+  225 |   [[deprecated]] const Type type_;
+      |                             ^~~~~
+external/xla~/xla/comparison_util.h:115:12: warning: 'xla::Comparison::type_' is deprecated [-Wdeprecated-declarations]
+  115 |     return type_;
+      |            ^~~~~
+external/xla~/xla/comparison_util.h:225:29: note: declared here
+  225 |   [[deprecated]] const Type type_;
+      |                             ^~~~~
+external/xla~/xla/comparison_util.h: At global scope:
+external/xla~/xla/comparison_util.h:236:57: warning: 'Type' is deprecated: Use PrimitiveType and Order [-Wdeprecated-declarations]
+  236 | std::string ComparisonTypeToString(Comparison::Type type);
+      |                                                         ^
+external/xla~/xla/comparison_util.h:85:60: note: declared here
+   85 |   enum class [[deprecated("Use PrimitiveType and Order")]] Type : uint8_t{
+      |                                                            ^~~~
+external/xla~/xla/comparison_util.h:241:28: warning: 'Type' is deprecated: Use PrimitiveType and Order [-Wdeprecated-declarations]
+  241 | absl::StatusOr<Comparison::Type> StringToComparisonType(
+      |                            ^~~~
+external/xla~/xla/comparison_util.h:85:60: note: declared here
+   85 |   enum class [[deprecated("Use PrimitiveType and Order")]] Type : uint8_t{
+      |                                                            ^~~~
+In file included from external/xla~/xla/shape.h:37,
+                 from external/xla~/xla/hlo/ir/hlo_original_value.h:30,
+                 from external/xla~/xla/hlo/ir/hlo_instruction.h:57:
+external/xla~/xla/layout.h:448:17: warning: 'xla::Layout::index_primitive_type_' is too small to hold all values of 'enum xla::PrimitiveType'
+  448 |   PrimitiveType index_primitive_type_ : 8;
+      |                 ^~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/layout.h:449:17: warning: 'xla::Layout::pointer_primitive_type_' is too small to hold all values of 'enum xla::PrimitiveType'
+  449 |   PrimitiveType pointer_primitive_type_ : 8;
+      |                 ^~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/shape.h: In member function 'void xla::Shape::clear_dynamic_dimensions()':
+external/xla~/xla/shape.h:433:29: warning: comparison of integer expressions of different signedness: 'int64_t' {aka 'long int'} and 'absl::lts_20250814::InlinedVector<bool, 6>::size_type' {aka 'long unsigned int'} [-Wsign-compare]
+  433 |       for (int64_t i = 0; i < state.dynamic_dimensions.size(); ++i) {
+      |                           ~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from external/xla~/xla/hlo/ir/hlo_original_value.h:31:
+external/xla~/xla/shape_util.h: In static member function 'static bool xla::ShapeUtil::LastDimIsMinorMost(const xla::Shape&)':
+external/xla~/xla/shape_util.h:1170:49: warning: comparison of integer expressions of different signedness: 'int64_t' {aka 'long int'} and 'absl::lts_20250814::Span<const long int>::size_type' {aka 'long unsigned int'} [-Wsign-compare]
+ 1170 |     return LayoutUtil::Minor(shape.layout(), 0) ==
+      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+ 1171 |            shape.dimensions().size() - 1;
+      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~         
+In file included from external/xla~/xla/literal.h:46,
+                 from external/xla~/xla/hlo/ir/hlo_instruction.h:63:
+external/xla~/xla/index_util.h: In static member function 'static int64_t xla::IndexUtil::MultidimensionalIndexToLinearIndex(const xla::Shape&, absl::lts_20250814::Span<const long int>, absl::lts_20250814::Span<const long int>)':
+external/xla~/xla/index_util.h:109:23: warning: comparison of integer expressions of different signedness: 'int' and 'absl::lts_20250814::Span<const long int>::size_type' {aka 'long unsigned int'} [-Wsign-compare]
+  109 |     for (int i = 1; i < minor_to_major.size(); ++i) {
+      |                     ~~^~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/hlo/ir/hlo_instruction.h: At global scope:
+external/xla~/xla/hlo/ir/hlo_instruction.h:450:33: warning: 'Type' is deprecated: Use PrimitiveType and Order [-Wdeprecated-declarations]
+  450 |       std::optional<Comparison::Type> type = std::nullopt);
+      |                                 ^~~~
+external/xla~/xla/comparison_util.h:85:60: note: declared here
+   85 |   enum class [[deprecated("Use PrimitiveType and Order")]] Type : uint8_t{
+      |                                                            ^~~~
+In file included from external/xla~/xla/hlo/ir/hlo_instructions.h:39,
+                 from external/spulib~/libspu/compiler/front_end/hlo_importer.cc:18:
+external/xla~/xla/hlo/ir/hlo_computation.h:1037:3: warning: type qualifiers ignored on function return type [-Wignored-qualifiers]
+ 1037 |   absl::flat_hash_map<HloInstruction*, int>* const GetCallersMap() const;
+      |   ^~~~
+external/xla~/xla/hlo/ir/hlo_instructions.h:381:60: warning: 'Type' is deprecated: Use PrimitiveType and Order [-Wdeprecated-declarations]
+  381 |                                  std::optional<Comparison::Type> type);
+      |                                                            ^~~~
+external/xla~/xla/comparison_util.h:85:60: note: declared here
+   85 |   enum class [[deprecated("Use PrimitiveType and Order")]] Type : uint8_t{
+      |                                                            ^~~~
+external/xla~/xla/hlo/ir/hlo_instructions.h:384:27: warning: 'Type' is deprecated: Use PrimitiveType and Order [-Wdeprecated-declarations]
+  384 |   Comparison::Type type() const { return compare_.GetType(); }
+      |                           ^~~~~
+external/xla~/xla/comparison_util.h:85:60: note: declared here
+   85 |   enum class [[deprecated("Use PrimitiveType and Order")]] Type : uint8_t{
+      |                                                            ^~~~
+external/xla~/xla/hlo/ir/hlo_instructions.h: In member function 'xla::Comparison::Type xla::HloCompareInstruction::type() const':
+external/xla~/xla/hlo/ir/hlo_instructions.h:384:58: warning: 'xla::Comparison::Type xla::Comparison::GetType() const' is deprecated: Use GetPrimitiveType() and GetOrder() [-Wdeprecated-declarations]
+  384 |   Comparison::Type type() const { return compare_.GetType(); }
+      |                                          ~~~~~~~~~~~~~~~~^~
+external/xla~/xla/comparison_util.h:113:71: note: declared here
+  113 |   [[deprecated("Use GetPrimitiveType() and GetOrder()")]] inline Type GetType()
+      |                                                                       ^~~~~~~
+In file included from external/xla~/xla/tsl/platform/env.h:32,
+                 from external/xla~/xla/hlo/ir/hlo_module_metadata.h:30,
+                 from external/xla~/xla/hlo/ir/hlo_module.h:47,
+                 from external/xla~/xla/hlo/pass/hlo_pass_fix.h:30,
+                 from external/spulib~/libspu/compiler/front_end/hlo_importer.cc:19:
+external/xla~/xla/tsl/platform/file_system.h: In member function 'virtual absl::lts_20250814::Status tsl::RandomAccessFile::Read(tsl::uint64, absl::lts_20250814::string_view&, absl::lts_20250814::Span<char>) const':
+external/xla~/xla/tsl/platform/file_system.h:802:16: warning: 'virtual absl::lts_20250814::Status tsl::RandomAccessFile::Read(tsl::uint64, size_t, absl::lts_20250814::string_view*, char*) const' is deprecated [-Wdeprecated-declarations]
+  802 |     return Read(offset, scratch.size(), &result, scratch.data());
+      |            ~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/tsl/platform/file_system.h:781:24: note: declared here
+  781 |   virtual absl::Status Read(uint64 offset, size_t n, absl::string_view* result,
+      |                        ^~~~
+external/xla~/xla/tsl/platform/env.h: In function 'absl::lts_20250814::Status tsl::WriteTextProto(Env*, const std::string&, const google::protobuf::MessageLite&)':
+external/xla~/xla/tsl/platform/env.h:667:31: warning: 'absl::lts_20250814::Status tsl::errors::Unimplemented(Args ...) [with Args = {const char*}]' is deprecated: Use absl::UnimplementedError() instead. [-Wdeprecated-declarations]
+  667 |   return errors::Unimplemented("Can't write text protos with protolite.");
+      |          ~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/tsl/platform/errors.h:404:14: note: declared here
+  404 | absl::Status Unimplemented(Args... args) {
+      |              ^~~~~~~~~~~~~
+external/xla~/xla/tsl/platform/env.h: In function 'absl::lts_20250814::Status tsl::ReadTextProto(Env*, const std::string&, google::protobuf::MessageLite*)':
+external/xla~/xla/tsl/platform/env.h:677:31: warning: 'absl::lts_20250814::Status tsl::errors::Unimplemented(Args ...) [with Args = {const char*}]' is deprecated: Use absl::UnimplementedError() instead. [-Wdeprecated-declarations]
+  677 |   return errors::Unimplemented("Can't parse text protos with protolite.");
+      |          ~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/tsl/platform/errors.h:404:14: note: declared here
+  404 | absl::Status Unimplemented(Args... args) {
+      |              ^~~~~~~~~~~~~
+In file included from external/abseil-cpp~/absl/log/internal/check_impl.h:18,
+                 from external/abseil-cpp~/absl/log/check.h:37,
+                 from external/xla~/xla/hlo/ir/hlo_casting_utils.h:27:
+external/xla~/xla/hlo/ir/hlo_module.h: In member function 'absl::lts_20250814::Status xla::HloModule::SetCrossProgramPrefetchOffset(int64_t, int64_t)':
+external/xla~/xla/hlo/ir/hlo_module.h:687:33: warning: comparison of integer expressions of different signedness: 'int64_t' {aka 'long int'} and 'std::vector<xla::HloModule::CrossProgramPrefetchInfo>::size_type' {aka 'long unsigned int'} [-Wsign-compare]
+  687 |     TF_RET_CHECK(prefetch_index < cross_program_prefetches_.size());
+      |                  ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+external/abseil-cpp~/absl/base/optimization.h:191:59: note: in definition of macro 'ABSL_PREDICT_FALSE'
+  191 | #define ABSL_PREDICT_FALSE(x) (__builtin_expect(false || (x), false))
+      |                                                           ^
+external/xla~/xla/hlo/ir/hlo_module.h:687:5: note: in expansion of macro 'TF_RET_CHECK'
+  687 |     TF_RET_CHECK(prefetch_index < cross_program_prefetches_.size());
+      |     ^~~~~~~~~~~~
+In file included from external/xla~/xla/hlo/transforms/expanders/cholesky_expander.h:26,
+                 from external/spulib~/libspu/compiler/front_end/hlo_importer.cc:22:
+external/xla~/xla/hlo/builder/xla_builder.h: At global scope:
+external/xla~/xla/hlo/builder/xla_builder.h:1168:44: warning: 'Type' is deprecated: Use PrimitiveType and Order [-Wdeprecated-declarations]
+ 1168 |                  std::optional<Comparison::Type> type = std::nullopt);
+      |                                            ^~~~
+external/xla~/xla/comparison_util.h:85:60: note: declared here
+   85 |   enum class [[deprecated("Use PrimitiveType and Order")]] Type : uint8_t{
+      |                                                            ^~~~
+external/xla~/xla/hlo/builder/xla_builder.h:1177:62: warning: 'Type' is deprecated: Use PrimitiveType and Order [-Wdeprecated-declarations]
+ 1177 |                                         Comparison::Type type);
+      |                                                              ^
+external/xla~/xla/comparison_util.h:85:60: note: declared here
+   85 |   enum class [[deprecated("Use PrimitiveType and Order")]] Type : uint8_t{
+      |                                                            ^~~~
+external/xla~/xla/hlo/builder/xla_builder.h:1436:53: warning: 'Type' is deprecated: Use PrimitiveType and Order [-Wdeprecated-declarations]
+ 1436 |                        Comparison::Type compare_type);
+      |                                                     ^
+external/xla~/xla/comparison_util.h:85:60: note: declared here
+   85 |   enum class [[deprecated("Use PrimitiveType and Order")]] Type : uint8_t{
+      |                                                            ^~~~
+external/xla~/xla/hlo/builder/xla_builder.h:2382:75: warning: 'Type' is deprecated: Use PrimitiveType and Order [-Wdeprecated-declarations]
+ 2382 |               ComparisonDirection direction, Comparison::Type compare_type);
+      |                                                                           ^
+external/xla~/xla/comparison_util.h:85:60: note: declared here
+   85 |   enum class [[deprecated("Use PrimitiveType and Order")]] Type : uint8_t{
+      |                                                            ^~~~
+external/xla~/xla/util.h: In instantiation of 'void xla::UnpackIntN(absl::lts_20250814::Span<const char>, absl::lts_20250814::Span<char>) [with long unsigned int kBitsPerElement = 2]':
+external/xla~/xla/util.h:950:18:   required from here
+external/xla~/xla/util.h:931:23: warning: comparison of integer expressions of different signedness: 'int' and 'const long unsigned int' [-Wsign-compare]
+  931 |     for (int j = 0; j < kElementsPerByte; ++j) {
+      |                     ~~^~~~~~~~~~~~~~~~~~
+external/xla~/xla/util.h: In instantiation of 'void xla::UnpackIntN(absl::lts_20250814::Span<const char>, absl::lts_20250814::Span<char>) [with long unsigned int kBitsPerElement = 4]':
+external/xla~/xla/util.h:952:18:   required from here
+external/xla~/xla/util.h:931:23: warning: comparison of integer expressions of different signedness: 'int' and 'const long unsigned int' [-Wsign-compare]
+external/xla~/xla/primitive_util.h: In instantiation of 'xla::primitive_util::FitsInIntegralType(int64_t, xla::PrimitiveType)::<lambda(auto:33)> [with auto:33 = std::integral_constant<xla::PrimitiveType, xla::U64>]':
+external/xla~/xla/primitive_util.h:531:34:   required from 'constexpr decltype(auto) xla::primitive_util::IntegralTypeSwitch(F&&, xla::PrimitiveType) [with F = FitsInIntegralType(int64_t, xla::PrimitiveType)::<lambda(auto:33)>]'
+external/xla~/xla/primitive_util.h:911:44:   required from here
+external/xla~/xla/primitive_util.h:914:52: warning: comparison of integer expressions of different signedness: 'long unsigned int' and 'int64_t' {aka 'long int'} [-Wsign-compare]
+  914 |         return std::numeric_limits<NativeT>::min() <= x &&
+      |                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~
+external/xla~/xla/primitive_util.h:915:52: warning: comparison of integer expressions of different signedness: 'long unsigned int' and 'int64_t' {aka 'long int'} [-Wsign-compare]
+  915 |                std::numeric_limits<NativeT>::max() >= x;
+      |                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~
+external/xla~/xla/shape_util.h: In instantiation of 'static std::pair<long int, bool> xla::ShapeUtil::ExtentProduct(const xla::Shape&) [with bool kBoundedDynamicOk = true]':
+external/xla~/xla/shape_util.h:151:73:   required from here
+external/xla~/xla/shape_util.h:133:27: warning: comparison of integer expressions of different signedness: 'int' and 'absl::lts_20250814::Span<const long int>::size_type' {aka 'long unsigned int'} [-Wsign-compare]
+  133 |     for (int dim = 0; dim < shape.dimensions().size(); ++dim) {
+      |                       ~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/shape_util.h: In instantiation of 'static std::pair<long int, bool> xla::ShapeUtil::ExtentProduct(const xla::Shape&) [with bool kBoundedDynamicOk = false]':
+external/xla~/xla/shape_util.h:161:51:   required from here
+external/xla~/xla/shape_util.h:133:27: warning: comparison of integer expressions of different signedness: 'int' and 'absl::lts_20250814::Span<const long int>::size_type' {aka 'long unsigned int'} [-Wsign-compare]
+external/xla~/xla/literal.h: In instantiation of 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]':
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:1793:11: warning: 'xla::Literal::Literal(const xla::Shape&, bool, xla::LiteralBase::ArrayValueState)' is deprecated: This ctor may crash if allocation fails. Use Literal::Make() instead. [-Wdeprecated-declarations]
+ 1793 |   Literal literal(shape);
+      |           ^~~~~~~
+external/xla~/xla/literal.h:1543:12: note: declared here
+ 1543 |   explicit Literal(
+      |            ^~~~~~~
+external/xla~/xla/literal.h:1823:27: warning: redundant move in return statement [-Wredundant-move]
+ 1823 |   return std::move(literal);
+      |                           ^
+external/xla~/xla/literal.h:1823:27: note: remove 'std::move' call
+external/xla~/xla/hlo/ir/hlo_computation.h: In instantiation of 'absl::lts_20250814::Status xla::HloComputation::AcceptOrdered(xla::DfsHloVisitorBase<HloInstructionPtr>*, absl::lts_20250814::Span<xla::HloInstruction* const>) const [with HloInstructionPtr = xla::HloInstruction*]':
+external/xla~/xla/hlo/ir/hlo_computation.h:1223:56:   required from here
+external/xla~/xla/hlo/ir/hlo_computation.h:1203:29: warning: comparison of integer expressions of different signedness: 'absl::lts_20250814::Span<xla::HloInstruction* const>::size_type' {aka 'long unsigned int'} and 'int64_t' {aka 'long int'} [-Wsign-compare]
+ 1203 |   TF_RET_CHECK(order.size() == instruction_count());
+external/abseil-cpp~/absl/base/optimization.h:191:59: note: in definition of macro 'ABSL_PREDICT_FALSE'
+  191 | #define ABSL_PREDICT_FALSE(x) (__builtin_expect(false || (x), false))
+      |                                                           ^
+external/xla~/xla/hlo/ir/hlo_computation.h:1203:3: note: in expansion of macro 'TF_RET_CHECK'
+ 1203 |   TF_RET_CHECK(order.size() == instruction_count());
+      |   ^~~~~~~~~~~~
+external/xla~/xla/hlo/ir/hlo_computation.h: In instantiation of 'absl::lts_20250814::Status xla::HloComputation::AcceptOrdered(xla::DfsHloVisitorBase<HloInstructionPtr>*, absl::lts_20250814::Span<xla::HloInstruction* const>) const [with HloInstructionPtr = const xla::HloInstruction*]':
+external/xla~/xla/hlo/ir/hlo_computation.h:1225:61:   required from here
+external/xla~/xla/hlo/ir/hlo_computation.h:1203:29: warning: comparison of integer expressions of different signedness: 'absl::lts_20250814::Span<xla::HloInstruction* const>::size_type' {aka 'long unsigned int'} and 'int64_t' {aka 'long int'} [-Wsign-compare]
+ 1203 |   TF_RET_CHECK(order.size() == instruction_count());
+external/abseil-cpp~/absl/base/optimization.h:191:59: note: in definition of macro 'ABSL_PREDICT_FALSE'
+  191 | #define ABSL_PREDICT_FALSE(x) (__builtin_expect(false || (x), false))
+      |                                                           ^
+external/xla~/xla/hlo/ir/hlo_computation.h:1203:3: note: in expansion of macro 'TF_RET_CHECK'
+ 1203 |   TF_RET_CHECK(order.size() == instruction_count());
+      |   ^~~~~~~~~~~~
+external/abseil-cpp~/absl/log/internal/check_op.h: In instantiation of 'constexpr const char* absl::lts_20250814::log_internal::Check_EQImpl(const T1&, const T2&, const char*) [with T1 = long int; T2 = long unsigned int]':
+external/xla~/xla/hlo/ir/hlo_instructions.h:1698:5:   required from here
+external/abseil-cpp~/absl/log/internal/check_op.h:476:43: warning: comparison of integer expressions of different signedness: 'const long int' and 'const long unsigned int' [-Wsign-compare]
+  476 | ABSL_LOG_INTERNAL_CHECK_OP_IMPL(Check_EQ, ==)
+external/abseil-cpp~/absl/base/optimization.h:192:58: note: in definition of macro 'ABSL_PREDICT_TRUE'
+  192 | #define ABSL_PREDICT_TRUE(x) (__builtin_expect(false || (x), true))
+      |                                                          ^
+external/abseil-cpp~/absl/log/internal/check_op.h:476:1: note: in expansion of macro 'ABSL_LOG_INTERNAL_CHECK_OP_IMPL'
+  476 | ABSL_LOG_INTERNAL_CHECK_OP_IMPL(Check_EQ, ==)
+      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/tsl/platform/errors.h: In instantiation of 'absl::lts_20250814::Status tsl::errors::Unimplemented(Args ...) [with Args = {const char*}]':
+external/xla~/xla/tsl/platform/env.h:667:31:   required from here
+external/xla~/xla/tsl/platform/errors.h:405:57: warning: 'std::string tsl::strings::StrCat(const absl::lts_20250814::AlphaNum&)' is deprecated [-Wdeprecated-declarations]
+  405 |   return absl::UnimplementedError(::tsl::strings::StrCat(
+      |                                   ~~~~~~~~~~~~~~~~~~~~~~^
+  406 |       ::tsl::errors::internal::PrepareForStrCat(args)...));
+      |       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from external/xla~/xla/tsl/platform/errors.h:36:
+external/xla~~tsl_extension~tsl/tsl/platform/strcat.h:109:20: note: declared here
+  109 | inline std::string StrCat(const absl::AlphaNum& a) { return absl::StrCat(a); }
+      |                    ^~~~~~
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = long unsigned int; InputIterator = const char*]':
+external/xla~/xla/literal.h:1789:25:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+  713 |           for (int i = 0, shift = 0; i < sizeof unsigned_element;
+      |                                      ~~^~~~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/literal.h: In instantiation of 'absl::lts_20250814::StatusOr<xla::Shape> xla::LiteralBase::DeserializeState<InputIterator>::ReadShape(uint64_t) [with InputIterator = const char*; uint64_t = long unsigned int]':
+external/xla~/xla/literal.h:1792:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:800:29: warning: redundant move in return statement [-Wredundant-move]
+  800 |       return std::move(shape);
+      |                             ^
+external/xla~/xla/literal.h:800:29: note: remove 'std::move' call
+In file included from external/xla~/xla/hlo/ir/hlo_sharding.h:37,
+                 from external/xla~/xla/hlo/ir/hlo_instruction.h:59:
+external/xla~/xla/array.h: In instantiation of 'int64_t xla::Array<T>::calculate_index(absl::lts_20250814::Span<const long int>) const [with T = long int; int64_t = long int]':
+external/xla~/xla/array.h:395:20:   required from 'typename std::enable_if<xla::array_impl::pack_is_integral<Dims ...>::value, const T&>::type xla::Array<T>::operator()(Dims ...) const [with Dims = {int, int}; T = long int; typename std::enable_if<xla::array_impl::pack_is_integral<Dims ...>::value, const T&>::type = const long int&]'
+external/xla~/xla/service/computation_placer.h:58:19:   required from here
+external/xla~/xla/array.h:717:27: warning: comparison of integer expressions of different signedness: 'int64_t' {aka 'long int'} and 'const size_t' {aka 'const long unsigned int'} [-Wsign-compare]
+  717 |     for (int64_t i = 0; i < sizes_.size; ++i) {
+      |                         ~~^~~~~~~~~~~~~
+external/xla~/xla/literal.h: In instantiation of 'absl::lts_20250814::Status xla::LiteralBase::Piece::ForEachMutableHelper(const Fn&, xla::LiteralBase::Piece*, xla::ShapeIndex*) [with Fn = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>]':
+external/xla~/xla/literal.h:1015:34:   required from 'absl::lts_20250814::Status xla::LiteralBase::Piece::ForEachMutableSubpieceWithStatus(const Fn&) [with Fn = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:1220:31: warning: comparison of integer expressions of different signedness: 'int64_t' {aka 'long int'} and 'std::vector<xla::LiteralBase::Piece>::size_type' {aka 'long unsigned int'} [-Wsign-compare]
+ 1220 |         for (int64_t i = 0; i < tuple_rep->children.size(); ++i) {
+      |                             ~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = Eigen::half; InputIterator = const char*]':
+external/xla~/xla/literal.h:772:27:   required from 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElements(absl::lts_20250814::Span<U>) [with NativeT = Eigen::half; InputIterator = const char*]'
+external/xla~/xla/literal.h:1735:28:   required from 'bool xla::LiteralBase::Piece::DeserializeData(xla::LiteralBase::DeserializeState<InputIterator>&) [with NativeT = Eigen::half; InputIterator = const char*]'
+external/xla~/xla/literal.h:1794:3:   required from 'xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)> [with auto:39 = std::integral_constant<xla::PrimitiveType, xla::F16>]'
+external/xla~/xla/primitive_util.h:574:34:   required from 'constexpr decltype(auto) xla::primitive_util::FloatingPointTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/primitive_util.h:611:37:   required from 'constexpr decltype(auto) xla::primitive_util::ArrayTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+  713 |           for (int i = 0, shift = 0; i < sizeof unsigned_element;
+      |                                      ~~^~~~~~~~~~~~~~~~~~~~~~~~~
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = Eigen::bfloat16; InputIterator = const char*]':
+external/xla~/xla/literal.h:772:27:   required from 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElements(absl::lts_20250814::Span<U>) [with NativeT = Eigen::bfloat16; InputIterator = const char*]'
+external/xla~/xla/literal.h:1735:28:   required from 'bool xla::LiteralBase::Piece::DeserializeData(xla::LiteralBase::DeserializeState<InputIterator>&) [with NativeT = Eigen::bfloat16; InputIterator = const char*]'
+external/xla~/xla/literal.h:1794:3:   required from 'xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)> [with auto:39 = std::integral_constant<xla::PrimitiveType, xla::BF16>]'
+external/xla~/xla/primitive_util.h:576:34:   required from 'constexpr decltype(auto) xla::primitive_util::FloatingPointTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/primitive_util.h:611:37:   required from 'constexpr decltype(auto) xla::primitive_util::ArrayTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = float; InputIterator = const char*]':
+external/xla~/xla/literal.h:772:27:   required from 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElements(absl::lts_20250814::Span<U>) [with NativeT = float; InputIterator = const char*]'
+external/xla~/xla/literal.h:1735:28:   required from 'bool xla::LiteralBase::Piece::DeserializeData(xla::LiteralBase::DeserializeState<InputIterator>&) [with NativeT = float; InputIterator = const char*]'
+external/xla~/xla/literal.h:1794:3:   required from 'xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)> [with auto:39 = std::integral_constant<xla::PrimitiveType, xla::F32>]'
+external/xla~/xla/primitive_util.h:578:34:   required from 'constexpr decltype(auto) xla::primitive_util::FloatingPointTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/primitive_util.h:611:37:   required from 'constexpr decltype(auto) xla::primitive_util::ArrayTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = double; InputIterator = const char*]':
+external/xla~/xla/literal.h:772:27:   required from 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElements(absl::lts_20250814::Span<U>) [with NativeT = double; InputIterator = const char*]'
+external/xla~/xla/literal.h:1735:28:   required from 'bool xla::LiteralBase::Piece::DeserializeData(xla::LiteralBase::DeserializeState<InputIterator>&) [with NativeT = double; InputIterator = const char*]'
+external/xla~/xla/literal.h:1794:3:   required from 'xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)> [with auto:39 = std::integral_constant<xla::PrimitiveType, xla::F64>]'
+external/xla~/xla/primitive_util.h:580:34:   required from 'constexpr decltype(auto) xla::primitive_util::FloatingPointTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/primitive_util.h:611:37:   required from 'constexpr decltype(auto) xla::primitive_util::ArrayTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = short int; InputIterator = const char*]':
+external/xla~/xla/literal.h:772:27:   required from 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElements(absl::lts_20250814::Span<U>) [with NativeT = short int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1735:28:   required from 'bool xla::LiteralBase::Piece::DeserializeData(xla::LiteralBase::DeserializeState<InputIterator>&) [with NativeT = short int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1794:3:   required from 'xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)> [with auto:39 = std::integral_constant<xla::PrimitiveType, xla::S16>]'
+external/xla~/xla/primitive_util.h:513:34:   required from 'constexpr decltype(auto) xla::primitive_util::IntegralTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/primitive_util.h:614:32:   required from 'constexpr decltype(auto) xla::primitive_util::ArrayTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = int; InputIterator = const char*]':
+external/xla~/xla/literal.h:772:27:   required from 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElements(absl::lts_20250814::Span<U>) [with NativeT = int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1735:28:   required from 'bool xla::LiteralBase::Piece::DeserializeData(xla::LiteralBase::DeserializeState<InputIterator>&) [with NativeT = int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1794:3:   required from 'xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)> [with auto:39 = std::integral_constant<xla::PrimitiveType, xla::S32>]'
+external/xla~/xla/primitive_util.h:515:34:   required from 'constexpr decltype(auto) xla::primitive_util::IntegralTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/primitive_util.h:614:32:   required from 'constexpr decltype(auto) xla::primitive_util::ArrayTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = long int; InputIterator = const char*]':
+external/xla~/xla/literal.h:772:27:   required from 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElements(absl::lts_20250814::Span<U>) [with NativeT = long int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1735:28:   required from 'bool xla::LiteralBase::Piece::DeserializeData(xla::LiteralBase::DeserializeState<InputIterator>&) [with NativeT = long int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1794:3:   required from 'xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)> [with auto:39 = std::integral_constant<xla::PrimitiveType, xla::S64>]'
+external/xla~/xla/primitive_util.h:517:34:   required from 'constexpr decltype(auto) xla::primitive_util::IntegralTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/primitive_util.h:614:32:   required from 'constexpr decltype(auto) xla::primitive_util::ArrayTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = short unsigned int; InputIterator = const char*]':
+external/xla~/xla/literal.h:772:27:   required from 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElements(absl::lts_20250814::Span<U>) [with NativeT = short unsigned int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1735:28:   required from 'bool xla::LiteralBase::Piece::DeserializeData(xla::LiteralBase::DeserializeState<InputIterator>&) [with NativeT = short unsigned int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1794:3:   required from 'xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)> [with auto:39 = std::integral_constant<xla::PrimitiveType, xla::U16>]'
+external/xla~/xla/primitive_util.h:527:34:   required from 'constexpr decltype(auto) xla::primitive_util::IntegralTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/primitive_util.h:614:32:   required from 'constexpr decltype(auto) xla::primitive_util::ArrayTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+external/xla~/xla/literal.h: In instantiation of 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElement(NativeT&) [with NativeT = unsigned int; InputIterator = const char*]':
+external/xla~/xla/literal.h:772:27:   required from 'bool xla::LiteralBase::DeserializeState<InputIterator>::ReadElements(absl::lts_20250814::Span<U>) [with NativeT = unsigned int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1735:28:   required from 'bool xla::LiteralBase::Piece::DeserializeData(xla::LiteralBase::DeserializeState<InputIterator>&) [with NativeT = unsigned int; InputIterator = const char*]'
+external/xla~/xla/literal.h:1794:3:   required from 'xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)> [with auto:39 = std::integral_constant<xla::PrimitiveType, xla::U32>]'
+external/xla~/xla/primitive_util.h:529:34:   required from 'constexpr decltype(auto) xla::primitive_util::IntegralTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/primitive_util.h:614:32:   required from 'constexpr decltype(auto) xla::primitive_util::ArrayTypeSwitch(F&&, xla::PrimitiveType) [with F = xla::Literal::Deserialize<const char*>(const char*, const char*)::<lambda(const xla::ShapeIndex&, xla::LiteralBase::Piece*)>::<lambda(auto:39)>]'
+external/xla~/xla/literal.h:1794:3:   required from 'static absl::lts_20250814::StatusOr<xla::Literal> xla::Literal::Deserialize(InputIterator, InputIterator) [with InputIterator = const char*]'
+external/xla~/xla/literal.h:1591:23:   required from here
+external/xla~/xla/literal.h:713:40: warning: comparison of integer expressions of different signedness: 'int' and 'long unsigned int' [-Wsign-compare]
+[5,087 / 5,219] Compiling libspu/mpc/utils/ring_ops.cc; 12s processwrapper-sandbox ... (13 actions, 12 running)
+[5,088 / 5,219] Compiling libspu/mpc/utils/ring_ops.cc; 15s processwrapper-sandbox ... (12 actions, 11 running)
+[5,089 / 5,219] Compiling libspu/mpc/utils/ring_ops.cc; 16s processwrapper-sandbox ... (13 actions, 12 running)
+[5,093 / 5,219] Compiling libspu/dialect/pphlo/transforms/hlo_legalize_to_pphlo.cc; 14s processwrapper-sandbox ... (12 actions, 11 running)
+[5,094 / 5,219] Compiling libspu/dialect/pphlo/transforms/hlo_legalize_to_pphlo.cc; 15s processwrapper-sandbox ... (13 actions, 12 running)
+[5,097 / 5,219] Compiling libspu/dialect/pphlo/transforms/hlo_legalize_to_pphlo.cc; 17s processwrapper-sandbox ... (13 actions, 12 running)
+[5,100 / 5,219] Compiling libspu/kernel/hal/ring.cc; 10s processwrapper-sandbox ... (13 actions, 12 running)
+[5,102 / 5,219] Compiling libspu/kernel/hal/shape_ops.cc; 6s processwrapper-sandbox ... (12 actions, 11 running)
+[5,102 / 5,219] Compiling libspu/kernel/hal/shape_ops.cc; 8s processwrapper-sandbox ... (13 actions, 12 running)
+[5,104 / 5,219] Compiling libspu/mpc/semi2k/beaver/beaver_impl/beaver_ttp.cc; 10s processwrapper-sandbox ... (13 actions, 12 running)
+[5,105 / 5,219] Compiling libspu/mpc/semi2k/beaver/beaver_impl/beaver_ttp.cc; 12s processwrapper-sandbox ... (12 actions, 11 running)
+[5,107 / 5,219] Compiling libspu/mpc/common/pv2k.cc; 10s processwrapper-sandbox ... (13 actions, 12 running)
+[5,110 / 5,219] Compiling libspu/mpc/common/pv2k.cc; 11s processwrapper-sandbox ... (12 actions, 11 running)
+[5,115 / 5,219] Compiling libspu/mpc/common/pv2k.cc; 13s processwrapper-sandbox ... (12 actions, 11 running)
+[5,118 / 5,219] Compiling libspu/mpc/common/pv2k.cc; 14s processwrapper-sandbox ... (12 actions, 11 running)
+[5,120 / 5,219] Compiling libspu/mpc/common/pv2k.cc; 15s processwrapper-sandbox ... (12 actions, 11 running)
+[5,122 / 5,219] Compiling libspu/kernel/hal/public_helper.cc; 7s processwrapper-sandbox ... (13 actions, 12 running)
+[5,123 / 5,219] Compiling libspu/kernel/hal/public_helper.cc; 9s processwrapper-sandbox ... (12 actions, 11 running)
+[5,124 / 5,219] Compiling libspu/kernel/hal/public_helper.cc; 10s processwrapper-sandbox ... (12 actions, 11 running)
+[5,128 / 5,219] Compiling libspu/kernel/hal/public_helper.cc; 12s processwrapper-sandbox ... (12 actions, 11 running)
+[5,128 / 5,219] Compiling libspu/kernel/hal/public_helper.cc; 13s processwrapper-sandbox ... (13 actions, 12 running)
+[5,131 / 5,219] Compiling libspu/kernel/hal/random.cc; 13s processwrapper-sandbox ... (12 actions, 11 running)
+[5,132 / 5,219] Compiling libspu/kernel/hal/random.cc; 14s processwrapper-sandbox ... (12 actions, 11 running)
+[5,135 / 5,219] Compiling libspu/mpc/securenn/boolean.cc; 13s processwrapper-sandbox ... (13 actions, 12 running)
+[5,138 / 5,219] Compiling libspu/kernel/hlo/utils.cc; 13s processwrapper-sandbox ... (12 actions, 11 running)
+[5,140 / 5,219] Compiling libspu/mpc/cheetah/arith/cheetah_dot.cc; 9s processwrapper-sandbox ... (12 actions, 11 running)
+[5,140 / 5,219] Compiling libspu/mpc/cheetah/arith/cheetah_dot.cc; 10s processwrapper-sandbox ... (13 actions, 12 running)
+[5,141 / 5,219] Compiling libspu/mpc/cheetah/arith/cheetah_dot.cc; 11s processwrapper-sandbox ... (12 actions, 11 running)
+[5,142 / 5,219] Compiling libspu/mpc/cheetah/arith/cheetah_dot.cc; 13s processwrapper-sandbox ... (13 actions, 12 running)
+[5,144 / 5,219] Compiling libspu/mpc/semi2k/arithmetic.cc; 13s processwrapper-sandbox ... (13 actions, 12 running)
+[5,145 / 5,219] Compiling libspu/mpc/semi2k/arithmetic.cc; 14s processwrapper-sandbox ... (12 actions, 11 running)
+[5,147 / 5,219] Compiling libspu/mpc/securenn/arithmetic.cc; 14s processwrapper-sandbox ... (12 actions, 11 running)
+[5,149 / 5,219] Compiling libspu/mpc/securenn/arithmetic.cc; 15s processwrapper-sandbox ... (12 actions, 11 running)
+[5,149 / 5,219] Compiling libspu/mpc/securenn/arithmetic.cc; 16s processwrapper-sandbox ... (13 actions, 12 running)
+[5,151 / 5,219] Compiling libspu/mpc/experimental/swift/arithmetic.cc; 13s processwrapper-sandbox ... (13 actions, 12 running)
+[5,152 / 5,219] Compiling libspu/mpc/experimental/swift/arithmetic.cc; 14s processwrapper-sandbox ... (12 actions, 11 running)
+[5,153 / 5,219] Compiling libspu/mpc/experimental/swift/arithmetic.cc; 15s processwrapper-sandbox ... (12 actions, 11 running)
+[5,153 / 5,219] Compiling libspu/mpc/experimental/swift/arithmetic.cc; 17s processwrapper-sandbox ... (13 actions, 12 running)
+[5,154 / 5,219] Compiling libspu/mpc/cheetah/ot/yacl/ferret.cc; 13s processwrapper-sandbox ... (12 actions, 11 running)
+[5,156 / 5,219] Compiling libspu/mpc/aby3/permute.cc; 14s processwrapper-sandbox ... (12 actions, 11 running)
+[5,156 / 5,219] Compiling libspu/mpc/aby3/permute.cc; 15s processwrapper-sandbox ... (13 actions, 12 running)
+[5,157 / 5,219] Compiling libspu/mpc/aby3/permute.cc; 16s processwrapper-sandbox ... (12 actions, 11 running)
+[5,159 / 5,219] Compiling libspu/mpc/aby3/permute.cc; 17s processwrapper-sandbox ... (12 actions, 11 running)
+[5,160 / 5,219] Compiling libspu/mpc/aby3/arithmetic.cc; 16s processwrapper-sandbox ... (12 actions, 11 running)
+[5,160 / 5,219] Compiling libspu/mpc/aby3/arithmetic.cc; 18s processwrapper-sandbox ... (13 actions, 12 running)
+[5,162 / 5,219] Compiling libspu/mpc/aby3/arithmetic.cc; 20s processwrapper-sandbox ... (13 actions, 12 running)
+[5,163 / 5,219] Compiling libspu/mpc/aby3/arithmetic.cc; 22s processwrapper-sandbox ... (12 actions, 11 running)
+[5,163 / 5,219] Compiling libspu/mpc/aby3/arithmetic.cc; 24s processwrapper-sandbox ... (13 actions, 12 running)
+[5,164 / 5,219] Compiling libspu/mpc/aby3/arithmetic.cc; 25s processwrapper-sandbox ... (12 actions, 11 running)
+[5,167 / 5,219] Compiling libspu/mpc/aby3/arithmetic.cc; 26s processwrapper-sandbox ... (12 actions, 11 running)
+[5,169 / 5,219] Compiling libspu/mpc/aby3/arithmetic.cc; 28s processwrapper-sandbox ... (13 actions, 12 running)
+[5,170 / 5,219] Compiling libspu/mpc/aby3/conversion.cc; 23s processwrapper-sandbox ... (12 actions, 11 running)
+[5,170 / 5,219] Compiling libspu/mpc/aby3/conversion.cc; 24s processwrapper-sandbox ... (13 actions, 12 running)
+[5,171 / 5,219] Compiling libspu/mpc/aby3/conversion.cc; 26s processwrapper-sandbox ... (12 actions, 11 running)
+[5,171 / 5,219] Compiling libspu/mpc/aby3/conversion.cc; 27s processwrapper-sandbox ... (13 actions, 12 running)
+[5,172 / 5,219] Compiling libspu/mpc/aby3/conversion.cc; 28s processwrapper-sandbox ... (13 actions, 12 running)
+[5,174 / 5,219] Compiling libspu/mpc/aby3/conversion.cc; 30s processwrapper-sandbox ... (12 actions, 11 running)
+[5,176 / 5,219] Compiling libspu/mpc/aby3/conversion.cc; 31s processwrapper-sandbox ... (12 actions, 11 running)
+[5,177 / 5,219] Compiling libspu/mpc/aby3/conversion.cc; 32s processwrapper-sandbox ... (13 actions, 12 running)
+[5,179 / 5,219] Compiling libspu/mpc/aby3/conversion.cc; 33s processwrapper-sandbox ... (13 actions, 12 running)
+[5,181 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 30s processwrapper-sandbox ... (11 actions, 10 running)
+[5,183 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 32s processwrapper-sandbox ... (13 actions, 12 running)
+[5,184 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 33s processwrapper-sandbox ... (12 actions, 11 running)
+[5,186 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 35s processwrapper-sandbox ... (13 actions, 12 running)
+[5,188 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 36s processwrapper-sandbox ... (12 actions, 11 running)
+[5,188 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 38s processwrapper-sandbox ... (13 actions, 12 running)
+[5,189 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 39s processwrapper-sandbox ... (12 actions, 11 running)
+[5,191 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 40s processwrapper-sandbox ... (12 actions, 11 running)
+[5,192 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 42s processwrapper-sandbox ... (13 actions, 12 running)
+[5,193 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 43s processwrapper-sandbox ... (13 actions, 12 running)
+[5,196 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 44s processwrapper-sandbox ... (12 actions, 11 running)
+[5,196 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 46s processwrapper-sandbox ... (13 actions, 12 running)
+[5,197 / 5,219] Compiling libspu/mpc/aby3/boolean.cc; 47s processwrapper-sandbox ... (13 actions, 12 running)
+[5,200 / 5,219] Compiling libspu/mpc/cheetah/boolean_semi2k.cc; 13s processwrapper-sandbox ... (12 actions, 11 running)
+[5,201 / 5,219] Compiling libspu/mpc/spdzwise/boolean.cc; 13s processwrapper-sandbox ... (13 actions, 12 running)
+[5,203 / 5,219] Compiling libspu/mpc/spdzwise/dzkp.cc; 11s processwrapper-sandbox ... (13 actions, 12 running)
+[5,206 / 5,219] Compiling libspu/kernel/hlo/indexing.cc; 8s processwrapper-sandbox ... (12 actions, 11 running)
+[5,207 / 5,219] Compiling libspu/kernel/hlo/indexing.cc; 10s processwrapper-sandbox ... (11 actions running)
+[5,208 / 5,219] Compiling libspu/kernel/hlo/indexing.cc; 15s processwrapper-sandbox ... (10 actions running)
+[5,212 / 5,219] Compiling libspu/mpc/cheetah/arithmetic.cc; 12s processwrapper-sandbox ... (6 actions running)
+[5,213 / 5,219] Compiling libspu/mpc/cheetah/arithmetic.cc; 13s processwrapper-sandbox ... (5 actions running)
+[5,216 / 5,219] Compiling libspu/device/pphlo/pphlo_executor.cc; 13s processwrapper-sandbox ... (2 actions running)
+[5,217 / 5,219] Compiling spu/libspu.cc; 20s processwrapper-sandbox
+[5,217 / 5,219] Compiling spu/libspu.cc; 30s processwrapper-sandbox
+[5,218 / 5,219] checking cached actions
+INFO: Found 1 target...
+Target //spu:libspu.so up-to-date:
+  bazel-bin/spu/libspu.so
+INFO: Elapsed time: 176.134s, Critical Path: 52.64s
+INFO: 167 processes: 1 internal, 166 processwrapper-sandbox.
+INFO: Build completed successfully, 167 total actions

@@ -20,6 +20,37 @@
 namespace spu {
 namespace {
 
+TEST(RuntimeConfig, SpdzWiseBooleanBackendRoundTripsAndRejectsInvalidValues) {
+  EXPECT_EQ(RuntimeConfig(SPDZWISE, FM64).spdzwise_config.boolean_verification,
+            SpdzWiseConfig::ABFL);
+  for (auto backend : {SpdzWiseConfig::ABFL, SpdzWiseConfig::DZKP_USS23}) {
+    RuntimeConfig config(SPDZWISE, FM64);
+    config.spdzwise_config.boolean_verification = backend;
+    RuntimeConfig restored;
+    ASSERT_TRUE(restored.ParseFromString(config.SerializeAsString()));
+    EXPECT_EQ(restored.spdzwise_config.boolean_verification, backend);
+    const std::string name = backend == SpdzWiseConfig::ABFL ? "ABFL" : "DZKP_USS23";
+    ASSERT_TRUE(restored.ParseFromJsonString(
+        R"({"protocol":"SPDZWISE","field":"FM64","spdzwise_config":{"boolean_verification":")" +
+        name + R"("}})"));
+    EXPECT_EQ(restored.spdzwise_config.boolean_verification, backend);
+    EXPECT_NE(restored.DumpToString().find("boolean_verification: " + name),
+              std::string::npos);
+  }
+  for (int invalid : {1, 99}) {
+    RuntimeConfig config(SPDZWISE, FM64);
+    config.spdzwise_config.boolean_verification =
+        static_cast<SpdzWiseConfig::BooleanVerification>(invalid);
+    EXPECT_ANY_THROW(mpc::spdzwise::makeSpdzWiseIo(config, 3));
+  }
+  for (const auto* removed : {"DZKP", "DZKP_FS"}) {
+    RuntimeConfig config;
+    EXPECT_FALSE(config.ParseFromJsonString(
+        std::string(R"({"spdzwise_config":{"boolean_verification":")") +
+        removed + R"("}})"));
+  }
+}
+
 TEST(RuntimeConfig, SpdzWiseDefaultsToFieldForLegacyConfigurations) {
   const auto config = makeFullRuntimeConfig(RuntimeConfig(SPDZWISE, FM64));
   EXPECT_EQ(config.spdzwise_config.domain, SpdzWiseConfig::FIELD);

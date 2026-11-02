@@ -18,6 +18,7 @@
 
 #include "libspu/mpc/common/prg_state.h"
 #include "libspu/mpc/kernel.h"
+#include "libspu/mpc/spdzwise/dzkp.h"
 #include "libspu/mpc/spdzwise/type.h"
 
 namespace spu::mpc::spdzwise {
@@ -34,6 +35,8 @@ size_t AbflBucketSize(size_t words);
 
 // Owned by the checked session. No application reveal API is exposed.
 class BooleanState {
+  friend class DzkpTestAccess;
+  std::unique_ptr<DzkpState> dzkp_;
   friend class BasicOpsTestAccess;
   friend class BooleanTestAccess;
   friend class SpdzWiseState;
@@ -87,12 +90,16 @@ class BooleanState {
   static std::vector<size_t> shuffledIndices(size_t count, uint128_t seed);
 
  public:
-  BooleanState(std::shared_ptr<yacl::link::Context> link,
-               std::function<std::string(std::string_view)> tag);
-  size_t pendingBits() const { return bits_; }
-  size_t pendingRecords() const { return bits_ / 64 + (bits_ % 64 != 0); }
-  size_t totalBits() const { return total_bits_; }
-  uint64_t checks() const { return checks_; }
+  BooleanState(
+      std::shared_ptr<yacl::link::Context> link,
+      std::function<std::string(std::string_view)> tag,
+      SpdzWiseConfig::BooleanVerification backend = SpdzWiseConfig::ABFL);
+  size_t pendingBits() const { return dzkp_ ? dzkp_->pendingBits() : bits_; }
+  size_t pendingRecords() const {
+    return pendingBits() / 64 + (pendingBits() % 64 != 0);
+  }
+  size_t totalBits() const { return dzkp_ ? dzkp_->totalBits() : total_bits_; }
+  uint64_t checks() const { return dzkp_ ? dzkp_->checks() : checks_; }
   void checkCopies(const std::vector<RepShare>& shares);
   NdArrayRef randomBit(const Shape& shape, const std::string& session);
   NdArrayRef andBB(const NdArrayRef& x, const NdArrayRef& y,
@@ -100,7 +107,7 @@ class BooleanState {
   void check();
 };
 
-// Shared ABFL kernel registration, independent of the arithmetic domain.
+// Checked Boolean kernel registration, independent of the arithmetic domain.
 void registerBooleanKernels(Object* object);
 
 }  // namespace spu::mpc::spdzwise

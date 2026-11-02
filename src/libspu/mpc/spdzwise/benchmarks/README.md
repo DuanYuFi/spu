@@ -1,5 +1,27 @@
 # Malicious PPML Benchmark
 
+## Small AND backend comparison
+
+`binary_bench` supports `--dzkp-uss23`, `--aby3` (default: ABFL),
+`--width`, `--depth` and `--repetitions`.
+The runner measures W=1024, D=1 and D=16 with 64-bit packed AND,
+one warmup and three measured iterations per backend, serially.
+
+```sh
+tools/bin/bazel-7.7.1 --batch --output_user_root=/tmp/malicious-spu-bazel build -c opt //:binary_bench --lockfile_mode=off --jobs=12 --extra_toolchains=@rules_foreign_cc//toolchains:preinstalled_cmake_toolchain
+YACL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 run_binary_small.py NEW_OUTPUT_DIRECTORY
+```
+
+FactoryMem uses three parties in one process; these are not LAN/WAN results.
+Timing includes online AND recording and final verification; input setup and
+output reconstruction are excluded. Every output is checked. Each measured
+iteration takes the maximum across parties per phase, sums those maxima for
+total time, then reports the median of three iterations. Bytes are maximum
+sent bytes per party, including framing. Both workloads fit one proof batch;
+cross-batch aggregation is covered functionally, not timed separately.
+
+[Final results](dzkp-uss23-2026-11-02/RESULTS.md), [protocol](../DZKP.md).
+
 ## Ring daBit MulA1B
 
 `mula1b_bench` 仅比较正常注册的 SPDZ-wise Ring `mul_a1b` 和原生 ABY3

@@ -1,0 +1,21 @@
+test_conv_batchnorm_relu (spu.tests.spdzwise_runtime_test.SpdzWiseDzkpUss23RuntimeTest.test_conv_batchnorm_relu) ... /home/duanyufei/projects/TransformerInference/spu/.venv/lib/python3.11/site-packages/jax/extend/linear_util.py:38: DeprecationWarning: linear_util.wrap_init is missing a DebugInfo object. This behavior is deprecated, use api_util.debug_info() to construct a proper DebugInfo object and propagate it to this function. See https://github.com/jax-ml/jax/issues/26480 for more details.
+  debug_info = debug_info or _missing_debug_info("linear_util.wrap_init")
+ok
+test_io_rank_metadata (spu.tests.spdzwise_runtime_test.SpdzWiseDzkpUss23RuntimeTest.test_io_rank_metadata) ... [symbolize_elf.inc : 1097] RAW: /proc/self/task/5/maps: errno=2
+ok
+test_lr_inference_and_gradient_update (spu.tests.spdzwise_runtime_test.SpdzWiseDzkpUss23RuntimeTest.test_lr_inference_and_gradient_update) ... ok
+test_relu_logsoftmax_and_batchnorm (spu.tests.spdzwise_runtime_test.SpdzWiseDzkpUss23RuntimeTest.test_relu_logsoftmax_and_batchnorm) ... ok
+test_repeated_runtime_and_export_accessors (spu.tests.spdzwise_runtime_test.SpdzWiseDzkpUss23RuntimeTest.test_repeated_runtime_and_export_accessors) ... [2026-11-02 14:28:40.438] [warning] [api.cc:322] Missing ir version
+[2026-11-02 14:28:40.438] [warning] [api.cc:322] Missing ir version
+[2026-11-02 14:28:40.438] [warning] [api.cc:322] Missing ir version
+[2026-11-02 14:28:40.440] [warning] [api.cc:322] Missing ir version
+[2026-11-02 14:28:40.440] [warning] [api.cc:322] Missing ir version
+[2026-11-02 14:28:40.440] [warning] [api.cc:322] Missing ir version
+ok
+test_small_check_threshold_runtime (spu.tests.spdzwise_runtime_test.SpdzWiseDzkpUss23RuntimeTest.test_small_check_threshold_runtime) ... ok
+test_spdzwise_domain_config (spu.tests.spdzwise_runtime_test.SpdzWiseDzkpUss23RuntimeTest.test_spdzwise_domain_config) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.757s
+
+OK

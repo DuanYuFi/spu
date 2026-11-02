@@ -127,11 +127,18 @@ size_t AbflBucketSize(size_t words) {
 }
 
 BooleanState::BooleanState(std::shared_ptr<yacl::link::Context> link,
-                           std::function<std::string(std::string_view)> tag)
+                           std::function<std::string(std::string_view)> tag,
+                           SpdzWiseConfig::BooleanVerification backend)
     : link_(std::move(link)),
       tag_(std::move(tag)),
       random_prg_(link_),
-      mask_prg_(link_) {}
+      mask_prg_(link_) {
+  SPU_ENFORCE(
+      backend == SpdzWiseConfig::ABFL || backend == SpdzWiseConfig::DZKP_USS23,
+      "invalid Boolean verification backend");
+  if (backend != SpdzWiseConfig::ABFL)
+    dzkp_ = std::make_unique<DzkpState>(link_, tag_);
+}
 
 std::vector<yacl::Buffer> BooleanState::gather(std::string_view bytes,
                                                std::string_view name,
@@ -370,6 +377,7 @@ void BooleanState::append(const std::vector<RepShare>& a,
 }
 NdArrayRef BooleanState::andBB(const NdArrayRef& x, const NdArrayRef& y,
                                const std::string& session) {
+  if (dzkp_) return dzkp_->andBB(x, y, session);
   const auto width = std::min(x.eltype().as<BShrTy>()->nbits(),
                               y.eltype().as<BShrTy>()->nbits());
   const auto mask = BooleanMask(width);
@@ -749,6 +757,7 @@ void BooleanState::checkPrepared(TriplePool pool) {
   layout_.clear();
 }
 void BooleanState::check() {
+  if (dzkp_) return dzkp_->check();
   if (!bits_) {
     layout_.clear();
     return;

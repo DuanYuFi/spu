@@ -382,6 +382,14 @@ message RuntimeConfig {
 }
 
 message SpdzWiseConfig {
+  enum BooleanVerification {
+    ABFL = 0;
+    reserved 1; // Removed experimental interactive backend.
+    reserved "DZKP", "DZKP_FS";
+    // Fiat-Shamir variant: security in the random-oracle model.
+    DZKP_USS23 = 2;
+  }
+  BooleanVerification boolean_verification = 3;
   enum Domain {
     // Mersenne prime field p = 2^61 - 1, stored in FM64. Default for compatibility.
     FIELD = 0;
@@ -389,7 +397,7 @@ message SpdzWiseConfig {
     RING = 1;
   }
 
-  // Selects arithmetic, conversion and PPML kernels. Boolean kernels use ABFL.
+  // Selects arithmetic, conversion and PPML kernels.
   Domain domain = 1;
   // Soft check threshold per queue: arithmetic records or packed 64-bit AND
   // triples. Zero/omitted selects 5,000,000. Mandatory checks are unconditional.

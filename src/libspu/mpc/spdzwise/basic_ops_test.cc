@@ -79,9 +79,14 @@ class BasicOpsTestAccess {
 };
 
 namespace {
+class BooleanBackendTest
+    : public ::testing::TestWithParam<SpdzWiseConfig::BooleanVerification> {};
+using BasicOps = BooleanBackendTest;
+using SpdzWiseBasicOps = BooleanBackendTest;
 RuntimeConfig Config(SpdzWiseConfig::Domain domain = SpdzWiseConfig::RING) {
   RuntimeConfig c(SPDZWISE, FM64);
   c.spdzwise_config.domain = domain;
+  c.spdzwise_config.boolean_verification = BooleanBackendTest::GetParam();
   return c;
 }
 
@@ -150,7 +155,7 @@ void ExpectOutputs(const std::vector<std::vector<NdArrayRef>>& results,
   }
 }
 
-TEST(BasicOps, CheckThresholdRejectsCorruptMacBeforeNextOperation) {
+TEST_P(BasicOps, CheckThresholdRejectsCorruptMacBeforeNextOperation) {
   for (size_t party = 0; party < 3; ++party) {
     utils::simulate(3, [&](const auto& link) {
       auto config = Config();
@@ -221,7 +226,7 @@ uint64_t BooleanReference(uint64_t x, int64_t index, const BooleanCase& c) {
   return out;
 }
 
-TEST(SpdzWiseBasicOps, BooleanViewsWidthsAndDeferredComposition) {
+TEST_P(SpdzWiseBasicOps, BooleanViewsWidthsAndDeferredComposition) {
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   std::vector<std::vector<NdArrayRef>> inputs;
   std::vector<NdArrayRef> expected;
@@ -287,7 +292,7 @@ TEST(SpdzWiseBasicOps, BooleanViewsWidthsAndDeferredComposition) {
   ExpectOutputs(results, expected);
 }
 
-TEST(SpdzWiseBasicOps, ArithmeticShiftPreservesExtendedMacAndComposes) {
+TEST_P(SpdzWiseBasicOps, ArithmeticShiftPreservesExtendedMacAndComposes) {
   SpdzWiseIo io(FM64, 3, SpdzWiseConfig::RING);
   const auto plain = Plain();
   const auto shares = io.toShares(plain, VIS_SECRET);
@@ -336,7 +341,7 @@ TEST(SpdzWiseBasicOps, ArithmeticShiftPreservesExtendedMacAndComposes) {
   ExpectOutputs(results, expected);
 }
 
-TEST(SpdzWiseBasicOps, EmptyInputsAndInvalidParameters) {
+TEST_P(SpdzWiseBasicOps, EmptyInputsAndInvalidParameters) {
   utils::simulate(3, [&](const auto& link) {
     SPUContext ctx(Config(), link);
     registerArithmeticPrototype(&ctx, link);
@@ -391,7 +396,7 @@ TEST(SpdzWiseBasicOps, EmptyInputsAndInvalidParameters) {
   });
 }
 
-TEST(SpdzWiseBasicOps, RandomStreamsFullWidthAndCheckedExport) {
+TEST_P(SpdzWiseBasicOps, RandomStreamsFullWidthAndCheckedExport) {
   const auto results = utils::simulate(3, [&](const auto& link) {
     SPUContext ctx(Config(), link);
     registerArithmeticPrototype(&ctx, link);
@@ -457,7 +462,7 @@ TEST(SpdzWiseBasicOps, RandomStreamsFullWidthAndCheckedExport) {
   ExpectOutputs(external, results[0].second);
 }
 
-TEST(SpdzWiseBasicOps, RandomMacFaultsRejectFrozenRecords) {
+TEST_P(SpdzWiseBasicOps, RandomMacFaultsRejectFrozenRecords) {
   for (size_t party = 0; party < 3; ++party) {
     for (bool consistent : {false, true}) {
       utils::simulate(3, [&](const auto& link) {
@@ -476,7 +481,7 @@ TEST(SpdzWiseBasicOps, RandomMacFaultsRejectFrozenRecords) {
   }
 }
 
-TEST(SpdzWiseBasicOps, RegistrationDomainsAndSessionLifecycle) {
+TEST_P(SpdzWiseBasicOps, RegistrationDomainsAndSessionLifecycle) {
   for (auto domain : {SpdzWiseConfig::FIELD, SpdzWiseConfig::RING}) {
     utils::simulate(3, [&](const auto& link) {
       SPUContext ctx(Config(domain), link);
@@ -501,5 +506,11 @@ TEST(SpdzWiseBasicOps, RegistrationDomainsAndSessionLifecycle) {
     EXPECT_ANY_THROW(rand_a(&ctx, {1}));  // No session setup yet.
   });
 }
+INSTANTIATE_TEST_SUITE_P(Backends, BasicOps,
+                         ::testing::Values(SpdzWiseConfig::ABFL,
+                                           SpdzWiseConfig::DZKP_USS23));
+INSTANTIATE_TEST_SUITE_P(Backends, SpdzWiseBasicOps,
+                         ::testing::Values(SpdzWiseConfig::ABFL,
+                                           SpdzWiseConfig::DZKP_USS23));
 }  // namespace
 }  // namespace spu::mpc::spdzwise

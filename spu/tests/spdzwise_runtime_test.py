@@ -18,16 +18,19 @@ from spu import api, libspu
 from spu.utils.simulation import PropagatingThread, Simulator, sim_jax
 
 
-def config():
+def config(backend=libspu.SpdzWiseConfig.ABFL):
     result = libspu.RuntimeConfig(
         protocol=libspu.ProtocolKind.SPDZWISE, field=libspu.FieldType.FM64
     )
     result.spdzwise_config.domain = libspu.SpdzWiseConfig.RING
+    result.spdzwise_config.boolean_verification = backend
     result.share_max_chunk_size = 32
     return result
 
 
 class SpdzWiseRuntimeTest(unittest.TestCase):
+    backend = libspu.SpdzWiseConfig.ABFL
+
     def test_spdzwise_domain_config(self):
         config = libspu.RuntimeConfig(
             protocol=libspu.ProtocolKind.SPDZWISE,
@@ -37,12 +40,15 @@ class SpdzWiseRuntimeTest(unittest.TestCase):
         self.assertEqual(config.spdzwise_config.check_threshold, 5_000_000)
         for domain in (libspu.SpdzWiseConfig.FIELD, libspu.SpdzWiseConfig.RING):
             config.spdzwise_config.domain = domain
+            config.spdzwise_config.boolean_verification = self.backend
             config.spdzwise_config.check_threshold = 10_000_000
             restored = libspu.RuntimeConfig()
             self.assertTrue(restored.ParseFromString(config.SerializeToString()))
+            self.assertEqual(restored.spdzwise_config.boolean_verification, self.backend)
             self.assertEqual(restored.spdzwise_config.domain, domain)
             self.assertEqual(restored.spdzwise_config.check_threshold, 10_000_000)
             copied = libspu.RuntimeConfig(config)
+            self.assertEqual(copied.spdzwise_config.boolean_verification, self.backend)
             self.assertEqual(copied.spdzwise_config.domain, domain)
             self.assertEqual(copied.spdzwise_config.check_threshold, 10_000_000)
         self.assertTrue(
@@ -76,14 +82,14 @@ class SpdzWiseRuntimeTest(unittest.TestCase):
         self.assertEqual(config.spdzwise_config.check_threshold, 123)
 
     def test_small_check_threshold_runtime(self):
-        cfg = config()
+        cfg = config(self.backend)
         cfg.spdzwise_config.check_threshold = 2
         x = np.array([-3, -1, 0, 5], np.int32)
         actual = sim_jax(Simulator(3, cfg), lambda a: (a * a) * a)(x)
         np.testing.assert_array_equal(actual, x**3)
 
     def test_io_rank_metadata(self):
-        io = api.Io(3, config())
+        io = api.Io(3, config(self.backend))
         x = np.array([-3, 0, 1, 5], np.int64)
         shares = io.make_shares(x, libspu.Visibility.VIS_SECRET)
         np.testing.assert_array_equal(io.reconstruct(shares), x)
@@ -91,7 +97,7 @@ class SpdzWiseRuntimeTest(unittest.TestCase):
             io.reconstruct([shares[1], shares[0], shares[2]])
 
     def test_repeated_runtime_and_export_accessors(self):
-        cfg = config()
+        cfg = config(self.backend)
         io = api.Io(3, cfg)
         x = np.array([-3, -1, 0, 5], np.int64)
         shares = io.make_shares(x, libspu.Visibility.VIS_SECRET)
@@ -141,7 +147,7 @@ func.func @main(%x: tensor<4x!pphlo.secret<i64>>) -> tensor<4x!pphlo.secret<i64>
         w = np.array([0.25, -0.5], np.float32)
         for fraction_bits in (0, 16):
             with self.subTest(fraction_bits=fraction_bits):
-                cfg = config()
+                cfg = config(self.backend)
                 cfg.fxp_fraction_bits = fraction_bits
                 actual = sim_jax(Simulator(3, cfg), step)(x, y, w)
                 for got, expected in zip(actual, step(x, y, w)):
@@ -158,7 +164,7 @@ func.func @main(%x: tensor<4x!pphlo.secret<i64>>) -> tensor<4x!pphlo.secret<i64>
             np.array([[0.5, -0.2], [0.3, 0.4]], np.float32),
             np.array([0.5, 1.0], np.float32),
         )
-        actual = sim_jax(Simulator(3, config()), nn)(*args)
+        actual = sim_jax(Simulator(3, config(self.backend)), nn)(*args)
         np.testing.assert_allclose(actual, nn(*args), atol=0.02, rtol=0.02)
 
     def test_conv_batchnorm_relu(self):
@@ -177,8 +183,12 @@ func.func @main(%x: tensor<4x!pphlo.secret<i64>>) -> tensor<4x!pphlo.secret<i64>
             np.array([0.1, -0.2, 0.3, 0.4], np.float32).reshape(2, 2, 1, 1),
             np.array([0.5], np.float32),
         )
-        actual = sim_jax(Simulator(3, config()), cnn)(*args)
+        actual = sim_jax(Simulator(3, config(self.backend)), cnn)(*args)
         np.testing.assert_allclose(actual, cnn(*args), atol=0.02, rtol=0.02)
+
+
+class SpdzWiseDzkpUss23RuntimeTest(SpdzWiseRuntimeTest):
+    backend = libspu.SpdzWiseConfig.DZKP_USS23
 
 
 if __name__ == "__main__":

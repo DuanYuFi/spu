@@ -1,0 +1,4 @@
+iteration 0 (warmup): online_max_ms=0.770258, verify_max_ms=0; checked all 1024 outputs
+iteration 1: online_max_ms=0.910093, verify_max_ms=0; checked all 1024 outputs
+iteration 2: online_max_ms=1.16118, verify_max_ms=0; checked all 1024 outputs
+iteration 3: online_max_ms=0.829558, verify_max_ms=0; checked all 1024 outputs

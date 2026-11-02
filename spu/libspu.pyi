@@ -206,6 +206,13 @@ class CheetahConfig:
         self.ot_kind = ot_kind
 
 class SpdzWiseConfig:
+    class BooleanVerification(enum.IntEnum):
+        ABFL = 0
+        DZKP_USS23 = 2
+
+    ABFL: BooleanVerification
+    DZKP_USS23: BooleanVerification
+    boolean_verification: BooleanVerification
     class Domain(enum.IntEnum):
         FIELD = 0
         RING = 1

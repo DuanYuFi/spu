@@ -757,12 +757,19 @@ void BindSPU(py::module& m) {
       .def_readwrite("ot_kind", &CheetahConfig::ot_kind);
 
   py::class_<SpdzWiseConfig> spdzwise_cls(m, "SpdzWiseConfig");
+  py::enum_<SpdzWiseConfig::BooleanVerification>(spdzwise_cls,
+                                                 "BooleanVerification")
+      .value("ABFL", SpdzWiseConfig::ABFL)
+      .value("DZKP_USS23", SpdzWiseConfig::DZKP_USS23)
+      .export_values();
   py::enum_<SpdzWiseConfig::Domain>(spdzwise_cls, "Domain")
       .value("FIELD", SpdzWiseConfig::FIELD)
       .value("RING", SpdzWiseConfig::RING)
       .export_values();
   spdzwise_cls.def(py::init<>())
       .def_readwrite("domain", &SpdzWiseConfig::domain)
+      .def_readwrite("boolean_verification",
+                     &SpdzWiseConfig::boolean_verification)
       .def_readwrite("check_threshold", &SpdzWiseConfig::check_threshold);
 
   py::class_<RuntimeConfig> rt_cls(m, "RuntimeConfig");

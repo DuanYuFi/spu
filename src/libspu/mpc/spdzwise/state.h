@@ -22,6 +22,7 @@ namespace spu::mpc::spdzwise {
 // Checked session for separate FIELD/RING arithmetic and shared Boolean
 // kernels. The production factory remains closed.
 class SpdzWiseState final : public ProtocolSession {
+  friend class DzkpTestAccess;
   friend class BasicOpsTestAccess;
   // The benchmark separates MAC generation from the final batched check.
   // Normal imports retain their mandatory immediate check.

@@ -209,6 +209,8 @@ struct CheetahConfig {
 };
 
 struct SpdzWiseConfig {
+  enum BooleanVerification { ABFL = 0, DZKP_USS23 = 2 };
+  BooleanVerification boolean_verification = ABFL;
   enum Domain {
     // Mersenne prime field p = 2^61 - 1, stored in FM64.
     FIELD = 0,

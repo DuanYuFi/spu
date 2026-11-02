@@ -57,9 +57,13 @@ class TruncationTestAccess {
   }
 };
 namespace {
+class BooleanBackendTest
+    : public ::testing::TestWithParam<SpdzWiseConfig::BooleanVerification> {};
+using SpdzWiseTruncation = BooleanBackendTest;
 RuntimeConfig Config() {
   RuntimeConfig c(SPDZWISE, FM64);
   c.spdzwise_config.domain = SpdzWiseConfig::RING;
+  c.spdzwise_config.boolean_verification = BooleanBackendTest::GetParam();
   return c;
 }
 int64_t Floor(int64_t x, size_t m) {
@@ -171,7 +175,7 @@ std::vector<int64_t> RunTruncation(const std::vector<int64_t>& values, size_t m,
   return out;
 }
 
-TEST(SpdzWiseTruncation, NaiveFullWidthExactFloorAndStrides) {
+TEST_P(SpdzWiseTruncation, NaiveFullWidthExactFloorAndStrides) {
   std::vector<int64_t> values{
       std::numeric_limits<int64_t>::min(), std::numeric_limits<int64_t>::min() + 1,
       std::numeric_limits<int64_t>::max(), 0, 1, -1, 7, -7,
@@ -186,7 +190,7 @@ TEST(SpdzWiseTruncation, NaiveFullWidthExactFloorAndStrides) {
   RunTruncation({-1, -7, -65537}, 16, false, true, SignType::Negative);
 }
 
-TEST(SpdzWiseTruncation, NaiveInvalidInputsAbort) {
+TEST_P(SpdzWiseTruncation, NaiveInvalidInputsAbort) {
   for (int fault = 0; fault < 4; ++fault) {
     utils::simulate(3, [&](const auto& link) {
       SPUContext ctx(Config(), link);
@@ -204,7 +208,7 @@ TEST(SpdzWiseTruncation, NaiveInvalidInputsAbort) {
   }
 }
 
-TEST(SpdzWiseTruncation, ExhaustiveSignedSmallRingFormula) {
+TEST_P(SpdzWiseTruncation, ExhaustiveSignedSmallRingFormula) {
   for (unsigned ell = 3; ell <= 7; ++ell) {
     const unsigned k = ell - 1;
     for (unsigned m = 1; m < k; ++m) {
@@ -222,7 +226,7 @@ TEST(SpdzWiseTruncation, ExhaustiveSignedSmallRingFormula) {
   }
 }
 
-TEST(SpdzWiseTruncation, SignedEdgesStridesAndShiftBounds) {
+TEST_P(SpdzWiseTruncation, SignedEdgesStridesAndShiftBounds) {
   const int64_t bound = int64_t(1) << 62;
   const std::vector<int64_t> values = {
       0,     1,      -1,    7,      -7,     65535,      -65535,
@@ -231,7 +235,7 @@ TEST(SpdzWiseTruncation, SignedEdgesStridesAndShiftBounds) {
   RunTruncation({}, 16);
 }
 
-TEST(SpdzWiseTruncation, VerifiesBothDomainsBeforeEveryMaskedOpening) {
+TEST_P(SpdzWiseTruncation, VerifiesBothDomainsBeforeEveryMaskedOpening) {
   for (bool naive : {false, true}) {
     utils::simulate(3, [&](const auto& link) {
       SPUContext ctx(Config(), link);
@@ -265,7 +269,7 @@ TEST(SpdzWiseTruncation, VerifiesBothDomainsBeforeEveryMaskedOpening) {
   }
 }
 
-TEST(SpdzWiseTruncation, PendingFaultsRejectBeforeMaskedOpening) {
+TEST_P(SpdzWiseTruncation, PendingFaultsRejectBeforeMaskedOpening) {
   for (bool naive : {false, true}) {
     for (size_t party = 0; party < 3; ++party) {
       for (int fault = 0; fault < 3; ++fault) {
@@ -299,8 +303,13 @@ TEST(SpdzWiseTruncation, PendingFaultsRejectBeforeMaskedOpening) {
           } catch (const std::exception& error) {
             const std::string reason = error.what();
             EXPECT_NE(
-                reason.find(fault < 2 ? "SPDZWISE ring check failed"
-                                      : "Boolean replicated copies disagree"),
+                reason.find(
+                    fault < 2
+                        ? "SPDZWISE ring check failed"
+                        : (Config().spdzwise_config.boolean_verification ==
+                                   SpdzWiseConfig::DZKP_USS23
+                               ? "DZKP_USS23"
+                               : "Boolean replicated copies disagree")),
                 std::string::npos)
                 << reason;
           }
@@ -313,7 +322,7 @@ TEST(SpdzWiseTruncation, PendingFaultsRejectBeforeMaskedOpening) {
   }
 }
 
-TEST(SpdzWiseTruncation, RotatingOwnersAndPartialTile) {
+TEST_P(SpdzWiseTruncation, RotatingOwnersAndPartialTile) {
   // Three full tiles rotate through all owners; the final partial tile reuses
   // the same scratch allocations at a different length.
   std::vector<int64_t> values(3 * 4096 + 1);
@@ -322,7 +331,7 @@ TEST(SpdzWiseTruncation, RotatingOwnersAndPartialTile) {
   RunTruncation(values, 16, true);
 }
 
-TEST(SpdzWiseTruncation, SignedRoundingFrequency) {
+TEST_P(SpdzWiseTruncation, SignedRoundingFrequency) {
   // 8192 independent masks: a generous >8-sigma tolerance, avoiding flaky
   // tests while detecting wrong sign handling and deterministic rounding.
   std::vector<int64_t> values(8192);
@@ -339,7 +348,7 @@ TEST(SpdzWiseTruncation, SignedRoundingFrequency) {
   EXPECT_NEAR(double(positive_up) / 4096, 0.75, 0.06);
 }
 
-TEST(SpdzWiseTruncation, BadParametersAndBindingsPoisonSession) {
+TEST_P(SpdzWiseTruncation, BadParametersAndBindingsPoisonSession) {
   for (int fault = 0; fault < 3; ++fault) {
     utils::simulate(3, [&](const auto& link) {
       SPUContext ctx(Config(), link);
@@ -363,7 +372,7 @@ TEST(SpdzWiseTruncation, BadParametersAndBindingsPoisonSession) {
   });
 }
 
-TEST(SpdzWiseTruncation, BitnessRejectsNonBitsIncludingHighValuation) {
+TEST_P(SpdzWiseTruncation, BitnessRejectsNonBitsIncludingHighValuation) {
   for (uint64_t bad : {uint64_t(2), (uint64_t(1) << 63) + 1}) {
     utils::simulate(3, [&](const auto& link) {
       size_t message = 0;
@@ -376,7 +385,7 @@ TEST(SpdzWiseTruncation, BitnessRejectsNonBitsIncludingHighValuation) {
   }
 }
 
-TEST(SpdzWiseTruncation, NativeAby3RegisteredTruncAPr2MixedSigns) {
+TEST_P(SpdzWiseTruncation, NativeAby3RegisteredTruncAPr2MixedSigns) {
   auto io = aby3::makeAby3Io(FM64, 3);
   const int64_t bound = int64_t(1) << 62;
   const std::vector<int64_t> values{0,     1,      -1,         7,        -7,
@@ -396,5 +405,8 @@ TEST(SpdzWiseTruncation, NativeAby3RegisteredTruncAPr2MixedSigns) {
     EXPECT_LE(std::abs(y - Floor(values[i], 16)), 1);
   }
 }
+INSTANTIATE_TEST_SUITE_P(Backends, SpdzWiseTruncation,
+                         ::testing::Values(SpdzWiseConfig::ABFL,
+                                           SpdzWiseConfig::DZKP_USS23));
 }  // namespace
 }  // namespace spu::mpc::spdzwise::ring
