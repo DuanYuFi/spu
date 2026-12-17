@@ -1,5 +1,8 @@
 # ACTIVE3 vs ABY3 private inference
 
+[Measured results on three independent hosts](RESULTS.md) cover synthetic and
+fitted inference, two original training examples and active faults.
+
 All model parameters, thresholds, tree selectors, graph weights and examples
 are secret. Shapes and topology are public. Batch size is one, with one
 sequence for RNN and one graph for GCN. The deterministic synthetic cases
