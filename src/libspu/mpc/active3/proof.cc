@@ -8,9 +8,9 @@
 #if defined(__x86_64__)
 #include <wmmintrin.h>
 #endif
-#include "yacl/crypto/hash/blake3.h"
 #include "yacl/crypto/rand/rand.h"
 #include "yacl/crypto/tools/prg.h"
+#include "yacl/utils/parallel.h"
 
 namespace spu::mpc::active3 {
 namespace {
@@ -91,74 +91,80 @@ Triple<Wide> arithmetic(const std::vector<Gate>& gates, const Seeds& seeds) {
       terms += 2 * (g.inner ? g.inner : g.x.size());
     }
   Triple<Wide> ret;
-  for (int r = 0; r < 3; r++) {
-    auto& a = ret[r];
-    const bool left = r != V, right = r != U;
-    const size_t u = r == U ? 1 : 0, v = r == V ? 0 : 1;
-    if (left) a.x.reserve(terms);
-    if (right) a.y.reserve(terms);
-    auto w = yacl::crypto::PrgAesCtr<Wide>(seeds[r], count);
-    size_t t = 0;
-    for (auto& g : gates) {
-      if (g.bits) continue;
-      auto output = [&](size_t j) {
-        Wide z{};
-        if (left) z = g.lifted[j][u] - g.masks[j][u];
-        if (right) z = z + g.masks[j][v];
-        return z;
-      };
-      if (!g.inner) {
-        for (size_t j = 0; j < g.x.size(); j++) {
-          auto weight = w[t++];
-          Wide z = output(j);
+  auto build = [&](int64_t begin, int64_t end) {
+    for (int r = begin; r < end; r++) {
+      auto& a = ret[r];
+      const bool left = r != V, right = r != U;
+      const size_t u = r == U ? 1 : 0, v = r == V ? 0 : 1;
+      if (left) a.x.reserve(terms + 4);
+      if (right) a.y.reserve(terms + 4);
+      auto w = yacl::crypto::PrgAesCtr<Wide>(seeds[r], count);
+      size_t t = 0;
+      for (auto& g : gates) {
+        if (g.bits) continue;
+        auto output = [&](size_t j) {
+          Wide z{};
+          if (left) z = g.lifted[j][u] - g.masks[j][u];
+          if (right) z = z + g.masks[j][v];
+          return z;
+        };
+        if (!g.inner) {
+          for (size_t j = 0; j < g.x.size(); j++) {
+            auto weight = w[t++];
+            Wide z = output(j);
+            if (left) {
+              a.x.push_back(weight * g.x[j][u]);
+              a.x.push_back(weight * g.y[j][u]);
+              z = z - Wide::mul64(g.x[j][u], g.y[j][u]);
+            }
+            if (right) {
+              a.y.push_back(Wide{g.y[j][v]});
+              a.y.push_back(Wide{g.x[j][v]});
+            }
+            a.claim = a.claim + weight * z;
+          }
+          continue;
+        }
+        // Bilinear Freivalds projection r^T (Z-R) s. Do not truncate
+        // projections to 64 bits: a high-bit error must survive batching.
+        auto row = w.data() + t;
+        auto col = row + g.rows;
+        t += g.rows + g.cols;
+        for (size_t i = 0; i < g.rows; i++) {
+          Wide z{};
+          for (size_t j = 0; j < g.cols; j++)
+            z = z + col[j] * output(i * g.cols + j);
+          a.claim = a.claim + row[i] * z;
+        }
+        for (size_t h = 0; h < g.inner; h++) {
+          Wide xl{}, xr{}, yl{}, yr{};
+          for (size_t i = 0; i < g.rows; i++) {
+            auto& x = g.x[i * g.inner + h];
+            if (left) xl = xl + row[i] * x[u];
+            if (right) xr = xr + row[i] * x[v];
+          }
+          for (size_t j = 0; j < g.cols; j++) {
+            auto& y = g.y[h * g.cols + j];
+            if (left) yl = yl + col[j] * y[u];
+            if (right) yr = yr + col[j] * y[v];
+          }
           if (left) {
-            a.x.push_back(weight * g.x[j][u]);
-            a.x.push_back(weight * g.y[j][u]);
-            z = z - Wide::mul64(g.x[j][u], g.y[j][u]);
+            a.x.push_back(xl);
+            a.x.push_back(yl);
+            a.claim = a.claim - xl * yl;
           }
           if (right) {
-            a.y.push_back(Wide{g.y[j][v]});
-            a.y.push_back(Wide{g.x[j][v]});
+            a.y.push_back(yr);
+            a.y.push_back(xr);
           }
-          a.claim = a.claim + weight * z;
-        }
-        continue;
-      }
-      // Bilinear Freivalds projection r^T (Z-R) s. Do not truncate
-      // projections to 64 bits: a high-bit error must survive batching.
-      auto row = w.data() + t;
-      auto col = row + g.rows;
-      t += g.rows + g.cols;
-      for (size_t i = 0; i < g.rows; i++) {
-        Wide z{};
-        for (size_t j = 0; j < g.cols; j++)
-          z = z + col[j] * output(i * g.cols + j);
-        a.claim = a.claim + row[i] * z;
-      }
-      for (size_t h = 0; h < g.inner; h++) {
-        Wide xl{}, xr{}, yl{}, yr{};
-        for (size_t i = 0; i < g.rows; i++) {
-          auto& x = g.x[i * g.inner + h];
-          if (left) xl = xl + row[i] * x[u];
-          if (right) xr = xr + row[i] * x[v];
-        }
-        for (size_t j = 0; j < g.cols; j++) {
-          auto& y = g.y[h * g.cols + j];
-          if (left) yl = yl + col[j] * y[u];
-          if (right) yr = yr + col[j] * y[v];
-        }
-        if (left) {
-          a.x.push_back(xl);
-          a.x.push_back(yl);
-          a.claim = a.claim - xl * yl;
-        }
-        if (right) {
-          a.y.push_back(yr);
-          a.y.push_back(xr);
         }
       }
     }
-  }
+  };
+  if (terms + count >= 8192)
+    yacl::parallel_for(0, 3, 1, build);
+  else
+    build(0, 3);
   return ret;
 }
 
@@ -170,8 +176,8 @@ Triple<F> binary(const std::vector<Gate>& gates, const Seeds& seeds) {
     auto& a = ret[r];
     const bool left = r != V, right = r != U;
     const size_t u = r == U ? 1 : 0, v = r == V ? 0 : 1;
-    if (left) a.x.reserve(2 * bits);
-    if (right) a.y.reserve(2 * bits);
+    if (left) a.x.reserve(2 * bits + 4);
+    if (right) a.y.reserve(2 * bits + 4);
     auto weights = yacl::crypto::PrgAesCtr<Word>(seeds[r], bits);
     size_t t = 0;
     for (auto& g : gates)
@@ -207,11 +213,13 @@ T dot(const T* x, const T* y, size_t n) {
 
 template <class T>
 void fold(std::vector<T>& x, const T* r, size_t q, size_t m) {
-  for (size_t j = 0; j < m; j++) {
-    T z{};
-    for (size_t i = 0; i < q; i++) z = z + r[i] * x[i * m + j];
-    x[j] = z;
-  }
+  yacl::parallel_for(0, m, 4096, [&](int64_t begin, int64_t end) {
+    for (size_t j = begin; j < size_t(end); j++) {
+      T z{};
+      for (size_t i = 0; i < q; i++) z = z + r[i] * x[i * m + j];
+      x[j] = z;
+    }
+  });
   x.resize(m);
 }
 
@@ -219,9 +227,9 @@ void fold(std::vector<T>& x, const T* r, size_t q, size_t m) {
 // Its trace is the old claim. A fresh bilinear projection makes a
 // shorter claim. In the final round an extra row masks both openings.
 template <class T>
-bool verify(Link& l, Triple<T> a, Seeds seeds) {
-  std::array<std::vector<T>, 3> residual;
-  std::array<std::vector<Seed>, 3> history;
+bool verify(Link& l, Triple<T> a, Seeds seeds,
+            std::array<std::vector<T>, 3> residual = {},
+            std::array<std::vector<Seed>, 3> history = {}) {
   for (;;) {
     size_t n = a[P].x.size();
     size_t q = std::min<size_t>(4, n);
@@ -246,12 +254,18 @@ bool verify(Link& l, Triple<T> a, Seeds seeds) {
       std::copy_n(mask.data(), m, first.data() + d * d);
       std::copy_n(mask.data() + m, m, second.data() + d * d);
     }
-    for (size_t i = 0; i < d; i++)
-      for (size_t j = 0; j < d; j++) {
-        second[i * d + j] =
-            dot(a[P].x.data() + i * m, a[P].y.data() + j * m, m) -
-            first[i * d + j];
+    // Cells are independent. Only the calling thread uses the link.
+    auto cells = [&](int64_t begin, int64_t end) {
+      for (size_t cell = begin; cell < size_t(end); cell++) {
+        second[cell] = dot(a[P].x.data() + (cell / d) * m,
+                           a[P].y.data() + (cell % d) * m, m) -
+                       first[cell];
       }
+    };
+    if (m >= 2048)
+      yacl::parallel_for(0, d * d, 1, cells);
+    else
+      cells(0, d * d);
     send(l, l.PrevRank(), first);
     send(l, l.NextRank(), second);
     auto u = receive<T>(l, l.NextRank(), len);
@@ -309,6 +323,154 @@ bool verify(Link& l, Triple<T> a, Seeds seeds) {
   }
   return ok;
 }
+// For the first binary reduction, arrange consecutive gates in columns
+// of 16 bits. Independent row and column weights define a bilinear check.
+// The remaining proof is identical to verify(), including terminal masking.
+struct Packed {
+  static constexpr size_t rows = 16;
+  using Column = std::array<uint16_t, 6>;
+  std::vector<Column> values;
+  explicit Packed(const std::vector<Gate>& gates, size_t bits)
+      : values((bits + rows - 1) / rows) {
+    size_t offset = 0;
+    for (const auto& g : gates) {
+      if (!g.bits) continue;
+      Word keep = ~Word(0) >> (64 - g.bits);
+      for (size_t i = 0; i < g.x.size(); ++i) {
+        Word fields[] = {g.x[i][0],
+                         g.y[i][0],
+                         g.x[i][1],
+                         g.y[i][1],
+                         g.z[i][1] ^ g.rho[i][1] ^ (g.x[i][1] & g.y[i][1]),
+                         g.rho[i][0]};
+        for (size_t k = 0; k < 6; ++k) {
+          auto v = Wide::D(fields[k] & keep) << (offset % rows);
+          for (size_t j = offset / rows; j * rows < offset + g.bits; ++j) {
+            values[j][k] |= uint16_t(v);
+            v >>= rows;
+          }
+        }
+        offset += g.bits;
+      }
+    }
+  }
+
+  // Group column weights by the two 4-bit operands. Expanding the 256
+  // buckets after the scan computes 16 row-pair dot products per tile.
+  std::vector<F> matrix(const std::vector<F>& weights) const {
+    std::vector<F> h(rows * rows);
+    constexpr size_t tiles = rows / 4;
+    std::array<std::array<Word, 256>, tiles * tiles> sums{};
+    for (size_t k = 0; k < values.size(); k++) {
+      const auto& c = values[k];
+      Word w = weights[rows + k].a;
+      for (size_t i = 0; i < tiles; i++) {
+        unsigned x = ((c[0] >> (4 * i)) & 15) << 4;
+        unsigned y = ((c[1] >> (4 * i)) & 15) << 4;
+        for (size_t j = 0; j < tiles; j++) {
+          auto& table = sums[i * tiles + j];
+          table[x | ((c[3] >> (4 * j)) & 15)] ^= w;
+          table[y | ((c[2] >> (4 * j)) & 15)] ^= w;
+        }
+      }
+    }
+    for (size_t i = 0; i < rows; i++)
+      for (size_t j = 0; j < rows; j++) {
+        auto& table = sums[(i / 4) * tiles + j / 4];
+        Word z = 0;
+        for (size_t p = 0; p < 256; p++)
+          if ((p & (16 << (i % 4))) && (p & (1 << (j % 4)))) z ^= table[p];
+        h[rows * i + j] = weights[i] * F{z};
+      }
+    return h;
+  }
+
+  // Tabulate the two byte halves of a 16-term linear combination.
+  struct Lookup {
+    F table[2][256]{};
+    explicit Lookup(const F* w) {
+      for (size_t i = 0; i < 2; i++)
+        for (size_t j = 1; j < 256; j++)
+          table[i][j] =
+              table[i][j & (j - 1)] + w[i * 8 + __builtin_ctz(unsigned(j))];
+    }
+    F operator()(uint16_t x) const {
+      return table[0][x & 255] + table[1][x >> 8];
+    }
+  };
+
+  void reduce(Argument<F>& a, int role, const std::vector<F>& w,
+              const std::vector<F>& r) const {
+    std::array<F, rows> coeff;
+    for (size_t i = 0; i < rows; i++) coeff[i] = r[i] * w[i];
+    Lookup left(coeff.data()), right(r.data() + rows), claim(w.data());
+    size_t n = values.size();
+    if (role != V) {
+      a.x.reserve(2 * n + 4);
+      a.x.resize(2 * n);
+    }
+    if (role != U) {
+      a.y.reserve(2 * n + 4);
+      a.y.resize(2 * n);
+    }
+    for (size_t k = 0; k < n; k++) {
+      auto& c = values[k];
+      auto scale = w[rows + k];
+      if (role != V) {
+        size_t off = role == U ? 2 : 0;
+        a.x[2 * k] = scale * left(c[off]);
+        a.x[2 * k + 1] = scale * left(c[off + 1]);
+      }
+      if (role != U) {
+        size_t off = role == V ? 0 : 2;
+        a.y[2 * k] = right(c[off + 1]);
+        a.y[2 * k + 1] = right(c[off]);
+      }
+      if (role != P) a.claim = a.claim + scale * claim(c[role == U ? 4 : 5]);
+    }
+  }
+};
+
+bool verifyBinary(Link& l, const std::vector<Gate>& gates) {
+  auto seed = coins(l);
+  size_t bits = 0;
+  for (auto& g : gates) bits += g.bits * g.x.size();
+  if (bits < 8192) return verify(l, binary(gates, seed), seed);
+
+  Packed packed(gates, bits);
+  constexpr size_t q = Packed::rows;
+  std::array<std::vector<F>, 3> weights;
+  for (int i = 0; i < 3; i++)
+    weights[i] = yacl::crypto::PrgAesCtr<F>(seed[i], q + packed.values.size());
+  auto h = packed.matrix(weights[P]);
+  auto u = yacl::crypto::PrgAesCtr<F>(yacl::crypto::SecureRandSeed(), q * q);
+  for (size_t i = 0; i < h.size(); i++) h[i] = h[i] - u[i];
+  send(l, l.PrevRank(), u);
+  send(l, l.NextRank(), h);
+  u = receive<F>(l, l.NextRank(), q * q);
+  auto v = receive<F>(l, l.PrevRank(), q * q);
+  auto next = coins(l);
+  Triple<F> a;
+  std::array<std::vector<F>, 3> residual;
+  std::array<std::vector<Seed>, 3> history;
+  for (int i = 0; i < 3; i++) {
+    history[i].push_back(seed[i]);
+    auto r = yacl::crypto::PrgAesCtr<F>(next[i], 2 * q);
+    packed.reduce(a[i], i, weights[i], r);
+    if (i == P) continue;
+    auto& proof = i == U ? u : v;
+    F err = a[i].claim;
+    F z{};
+    for (size_t j = 0; j < q; j++) {
+      err = err - proof[j * q + j];
+      z = z + r[j] * dot(proof.data() + j * q, r.data() + q, q);
+    }
+    residual[i].push_back(err);
+    a[i].claim = z;
+  }
+  return verify(l, std::move(a), next, std::move(residual), std::move(history));
+}
+
 }  // namespace
 
 void Audit::check() {
@@ -323,8 +485,7 @@ void Audit::check() {
     ok &= verify(*link, arithmetic(gates, seed), seed);
   }
   if (has_b) {
-    auto seed = coins(*link);
-    ok &= verify(*link, binary(gates, seed), seed);
+    ok &= verifyBinary(*link, gates);
   }
   std::vector<Word> status{Word(ok)};
   send(*link, link->PrevRank(), status);

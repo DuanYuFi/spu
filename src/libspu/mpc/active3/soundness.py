@@ -25,7 +25,10 @@ def ring(terms):
 
 
 def binary(terms):
-    return Fraction(1 + 2 * levels(terms), 2**64)
+    # The packed first reduction uses row and column weights, degree two,
+    # and consumes a factor of 16 rather than 4. Count the extra degree
+    # but keep the conservative depth of an all-four-way reduction.
+    return Fraction(2 + 2 * levels(terms), 2**64)
 
 
 def check_field():
@@ -58,5 +61,5 @@ if __name__ == "__main__":
             f"binary={-log2(binary(bound)):.2f} bits"
         )
     assert levels(256) == 1 and levels(257) == 2
-    assert ring(2**32) < Fraction(1, 2**97)
+    assert ring(2**32) < Fraction(1, 2**105)
     assert binary(2**32) < Fraction(1, 2**59)

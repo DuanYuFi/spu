@@ -75,7 +75,7 @@ its entire challenge history to the honest prover's before releasing
 masked values. Challenge agreement matters because a verifier could
 otherwise use different projections to extract information.
 
-Split each vector into q <= 4 rows, zero padding the tail. P additively
+The scalar path splits each vector into q <= 4 rows, zero padding the tail. P additively
 shares every entry of H, the matrix of row-pair inner products. The verifiers
 record the difference of their old claim and the trace of H. Independent
 random row weights r and s fold the vectors and replace the claim by
@@ -85,6 +85,15 @@ the trace. P gives U only its own mask row and V only its own. Each
 verifier learns the other side's masked vector, its share of the final
 claim and its trace residuals. Check the final dot product and every
 residual individually. All ranks exchange accept flags.
+
+Starting at 8192 binary ANDs the first reduction packs 16 consecutive
+equations per column, with weight R_i C_j on row i of column j. The
+prover computes all 16 by 16 row dot products with 4-bit lookup buckets.
+Each bucket XORs column weights with a fixed operand pattern, so expanding
+the bucket indices and multiplying by R_i gives the same matrix as
+explicit field arithmetic. Each verifier evaluates its own linear form with
+two byte lookups per column. The initial weights and the subsequent row
+projections use separate challenges. No final mask is omitted.
 
 For an honest prover the view of one verifier can be generated using
 uniform matrix shares and its own mask, the other masked vector sampled
@@ -115,7 +124,7 @@ initial projections on a block diagonal matrix of independent gates.
 Starting with a false low limb, at least 193 lost bits are needed to reach
 zero. With t = 2 + 2L projections at L levels, the tail is bounded by the
 probability of fewer than t heads in 193+t-1 fair tosses. In the binary
-field the initial weighted sum fails with probability at most 2^-64 and
+field the initial weighted sum fails with probability at most 2/2^64 and
 each bilinear test adds at most 2/2^64 by the degree bound.
 
 Run python3 soundness.py to recompute. For <= 2^32 inner-product terms per

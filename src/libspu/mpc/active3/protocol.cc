@@ -35,6 +35,10 @@ Vec unpack(const Array& x, bool raw = false) {
   Vec out(x.numel());
   if (x.eltype().isa<AShrTy>()) {
     SPU_ENFORCE(x.eltype().as<AShrTy>()->field() == FM64);
+    if (x.isCompact() && !out.empty()) {
+      std::memcpy(out.data(), x.data(), out.size() * sizeof(Pair));
+      return out;
+    }
     NdArrayView<Pair> a(x);
     for (size_t i = 0; i < out.size(); i++) out[i] = a[i];
   } else {
@@ -71,8 +75,14 @@ Array boolean(const Vec& v, const Shape& shape, size_t b) {
 void record(Ctx* ctx, Gate g) {
   auto* audit = ctx->getState<Audit>();
   SPU_ENFORCE(audit->running, "ACTIVE3 requires device execution");
-  audit->bytes += (g.x.size() + g.y.size()) * sizeof(Pair) +
-                  g.z.size() * (g.bits ? 32 + 64 * g.bits : 400);
+  // Estimate the snapshot plus projected vectors. The packed reduction
+  // expands only one column per 16 bits. Flush only at public boundaries.
+  audit->bytes += (g.x.size() + g.y.size()) * sizeof(Pair);
+  if (g.bits)
+    audit->bytes += g.z.size() * (32 + 12 * g.bits);
+  else
+    audit->bytes +=
+        g.lifted.size() * 160 + (g.inner ? g.inner : g.x.size()) * 320;
   audit->gates.emplace_back(std::move(g));
   if (audit->bytes >= size_t(1) << 29) audit->check();
 }
@@ -98,14 +108,25 @@ Vec multiply(Ctx* ctx, const Vec& x, const Vec& y, size_t m = 0, size_t k = 0,
   // Both high and low limbs are covered by independent PRSS masks.
   auto compute = [&](int64_t begin, int64_t end) {
     for (size_t i = begin; i < size_t(end); i++) {
-      Wide acc = rho[i] - next[i];
+      // Each local product fits in 128 bits. Carry the overflow of
+      // their sum separately and add the two wide masks only once.
+      Wide::D low = 0, high = 0;
+      auto add = [&](Word l, Word r) {
+        Wide::D product = Wide::D(l) * r;
+        low += product;
+        high += low < product;
+      };
+      size_t row = k ? (i / n) * k : i;
+      size_t col = k ? i % n : i;
       for (size_t h = 0; h < (k ? k : 1); h++) {
-        const Pair& a = x[k ? (i / n) * k + h : i];
-        const Pair& b = y[k ? h * n + i % n : i];
-        acc = acc + Wide::mul64(a[0], b[0]) + Wide::mul64(a[0], b[1]) +
-              Wide::mul64(a[1], b[0]);
+        const Pair& a = x[row + h];
+        const Pair& b = y[col + h * n];
+        add(a[0], b[0]);
+        add(a[0], b[1]);
+        add(a[1], b[0]);
       }
-      z[i] = acc;
+      z[i] = Wide{Word(low), Word(low >> 64), Word(high), Word(high >> 64)} +
+             rho[i] - next[i];
       g.masks[i] = {rho[i], next[i]};
     }
   };
@@ -120,7 +141,6 @@ Vec multiply(Ctx* ctx, const Vec& x, const Vec& y, size_t m = 0, size_t k = 0,
     g.lifted[i] = {z[i], peer[i]};
     out[i] = {z[i].a, peer[i].a};
   }
-  g.z = out;
   record(ctx, std::move(g));
   return out;
 }

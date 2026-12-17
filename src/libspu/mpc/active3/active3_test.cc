@@ -118,6 +118,57 @@ TEST(Active3, RejectCorruptWireAtEachProver) {
       EXPECT_EQ(reject, (std::vector<bool>{true, true, true}));
     }
 }
+TEST(Active3, PackedBoundaryAndNarrowBits) {
+  // Force a partial final column, and exercise both the scalar and
+  // packed first rounds on either side of the 8192-bit cutoff.
+  for (size_t count :
+       {size_t(8191), size_t(8192), size_t(8193), size_t(65537)}) {
+    std::vector<Word> x(count);
+    std::mt19937_64 rng(241);
+    for (auto& v : x) v = rng();
+    auto wires = split(x, {int64_t(count)});
+    auto shares =
+        utils::simulate(3, [&](const std::shared_ptr<yacl::link::Context>& l) {
+          SPUContext ctx(RuntimeConfig(ProtocolKind::ACTIVE3, FM64), l);
+          Register(&ctx, l);
+          Value a(wires[l->Rank()], DT_I64);
+          Begin(&ctx, {}, {a});
+          auto sign = dynDispatch(&ctx, "msb_a2b", a);
+          ctx.getState<Audit>()->check();
+          auto z = dynDispatch(&ctx, "and_bb", sign, sign);
+          Finish(&ctx, {z});
+          return z.data();
+        });
+    auto output = read(shares);
+    for (size_t i = 0; i < count; i++) ASSERT_EQ(output[i], x[i] >> 63);
+  }
+}
+
+TEST(Active3, RejectDamagedPartialColumn) {
+  constexpr size_t count = 8193;
+  auto x = split(std::vector<Word>(count, 0), {count});
+  auto reject =
+      utils::simulate(3, [&](const std::shared_ptr<yacl::link::Context>& l) {
+        SPUContext ctx(RuntimeConfig(ProtocolKind::ACTIVE3, FM64), l);
+        Register(&ctx, l);
+        Value a(x[l->Rank()], DT_I64);
+        Begin(&ctx, {}, {a});
+        auto sign = dynDispatch(&ctx, "msb_a2b", a);
+        auto* audit = ctx.getState<Audit>();
+        audit->check();
+        dynDispatch(&ctx, "and_bb", sign, sign);
+        if (l->Rank() == 1) audit->gates.at(0).z.back()[1] ^= 1;
+        try {
+          Finish(&ctx, {});
+        } catch (const std::exception& e) {
+          return std::string(e.what()).find("product check failed") !=
+                 std::string::npos;
+        }
+        return false;
+      });
+  EXPECT_EQ(reject, (std::vector<bool>{true, true, true}));
+}
+
 TEST(Active3, RejectUnsupportedConfiguration) {
   EXPECT_ANY_THROW(MakeIo(FM32, 3));
   EXPECT_ANY_THROW(MakeIo(FM64, 2));

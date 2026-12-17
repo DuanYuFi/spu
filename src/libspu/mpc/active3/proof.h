@@ -13,7 +13,8 @@ using Vec = std::vector<Pair>;
 // At rank i, components 0 and 1 carry indices i and i+1, respectively.
 // Store snapshots, never references to mutable kernel argument buffers.
 struct Gate {
-  Vec x, y, z, rho;
+  Vec x, y;
+  Vec z, rho;  // binary wires and masks only
   std::vector<std::array<Wide, 2>> lifted, masks;
   size_t bits;               // 0 for arithmetic
   size_t rows, inner, cols;  // inner=0 for Hadamard
