@@ -70,7 +70,15 @@ class Tests(unittest.TestCase):
         )
         self._wire_case(None, None, cfg, sx, sy, exe, x * y)
         for prover in range(3):
-            for fault in ("wire", "proof", "challenge"):
+            for fault in (
+                "wire",
+                "correction",
+                "proof",
+                "first_border",
+                "second_border",
+                "challenge",
+                "second_challenge",
+            ):
                 with self.subTest(prover=prover, fault=fault):
                     self._wire_case(prover, fault, cfg, sx, sy, exe, x * y)
 
@@ -79,25 +87,38 @@ class Tests(unittest.TestCase):
         changed = []
         original = tls_channel.Channel.SendAsync
 
-        # One round for 30 cross terms. The proof contains a 5x5
-        # matrix (4 rows and a mask) and an eight-element mask vector.
-        wire = expected.size * 32
-        sizes = {"wire": wire, "proof": (25 + 8) * 32, "challenge": 32}
-        seen_wire = False
+        # 30 terms use one 8x8 core, two independent 17-cell borders
+        # and two 4-word terminal masks. Wire and correction are each
+        # 15 FM64 words. Check that order rather than matching by size.
+        wire = expected.size * 8
+        core, border, m = 8 * 8, 2 * 8 + 1, 4
+        proof = (core + 2 * (border + m)) * 16
+        schedule = [wire, wire, 32, proof, 64, 3 * 16, (1 + 2 * (1 + m)) * 16, 8]
+        targets = {
+            "wire": (0, 7),
+            "correction": (1, 0),
+            "proof": (3, 16),
+            "first_border": (3, 16 * (core + border - 1)),
+            "second_border": (3, 16 * (core + 2 * border - 1)),
+            "challenge": (2, 7),
+            "second_challenge": (4, 32 + 7),
+        }
+        frames = []
+        challenge = fault in ("challenge", "second_challenge")
 
         def send(channel, key, buf):
-            nonlocal seen_wire
-            if channel.src == prover and not changed:
-                seen_wire |= len(buf) == wire
-                if (
-                    seen_wire
-                    and channel.dst == (prover - 1) % 3
-                    and len(buf) == sizes[fault]
-                ):
+            if (
+                channel.src == (prover or 0)
+                and channel.dst == (channel.src - 1) % 3
+                and (frames or len(buf) == wire)
+            ):
+                frames.append(len(buf))
+                if fault and len(frames) - 1 == targets[fault][0]:
+                    self.assertEqual(len(buf), schedule[len(frames) - 1])
                     bad = bytearray(buf)
-                    # Alter the low limb's top bit. For a challenge this
-                    # equivocates on one contribution to an honest proof.
-                    bad[7] ^= 128
+                    # The bottom-right diagonal of either border has
+                    # coefficient one and is excluded from the trace.
+                    bad[targets[fault][1]] ^= 128
                     buf = bytes(bad)
                     changed.append(channel.dst)
             original(channel, key, buf)
@@ -111,7 +132,7 @@ class Tests(unittest.TestCase):
                 if prover is None:
                     rt.run(exe)
                     return rt.get_var("z")
-                if fault == "challenge":
+                if challenge:
                     # A peer can also observe its honest partner closing
                     # the stream on the challenge mismatch.
                     with self.assertRaises((RuntimeError, OSError, EOFError)) as error:
@@ -125,7 +146,7 @@ class Tests(unittest.TestCase):
                     rt.get_var("z")
                 return str(error.exception)
             finally:
-                if fault == "challenge":
+                if challenge:
                     link.abort_link()
                 else:
                     link.stop_link()
@@ -137,9 +158,10 @@ class Tests(unittest.TestCase):
             out = list(pool.map(run, range(3)))
         if prover is None:
             np.testing.assert_array_equal(api.Io(3, cfg).reconstruct(out), expected)
+            self.assertEqual(frames[: len(schedule)], schedule)
         else:
             self.assertEqual(changed, [(prover - 1) % 3])
-            if fault == "challenge":
+            if challenge:
                 self.assertIn("challenge mismatch", out[(prover - 1) % 3])
 
 

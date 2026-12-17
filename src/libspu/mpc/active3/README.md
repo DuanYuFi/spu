@@ -14,9 +14,11 @@ Use ProtocolKind.ACTIVE3, FM64 and three parties. See
 [the inference suite](../../../../examples/python/ml/active3/README.md).
 As with ABY3, rank i stores components i and i+1 (indices modulo three).
 Arithmetic combines them by addition and binary by XOR. Physical types use
-the ABY3 layout. The protocol factory registers only local share operations
-from ABY3. It installs separate implementations of every secret product,
-conversion, comparison bit and fixed-point truncation. Owner-local secret
+the ABY3 layout. The factory registers ACTIVE3 wrappers for all secret
+products. Arithmetic wrappers call ABY3's MulAA and MatMulAA kernels
+directly and record their wires for mandatory verification. Other
+wrappers implement AND, conversion, comparison and fixed-point truncation.
+Owner-local secret
 inputs are shared. There is no in-program secret reveal, OT, ORAM, shuffle,
 private output, snapshot, inter-op parallel execution or unchecked fallback.
 A graph requiring a missing kernel or context fork must fail. Use fresh
@@ -45,29 +47,55 @@ The raw BRPC mode assumes equivalent external protection. The trusted
 loopback Python scheduler in the original examples accepts Python objects
 and is unsuitable for an adversarial deployment.
 
-## Product records
+## FM64 online products and deferred lifting
 
-Let U = i-1 and V = i+1 verify prover P = i. For arithmetic the online wire is
+Let U = i-1 and V = i+1 verify P = i. In the online phase all components,
+masks and arithmetic product wires are 64-bit words. For scalar or
+rectangular matrix products, write
 
-    z_i = x_i y_i + x_i y_(i+1) + x_(i+1) y_i + rho_i - rho_(i+1).
+    D_i = x_i y_i + x_i y_(i+1) + x_(i+1) y_i,
+    z_i = D_i + rho_i - rho_(i+1) mod 2^64.
 
-Products can be rectangular matrix products. Input components are zero
-extended, masks and sent wires use Z/(2^256), and only the low 64 bits
-feed the next SPU gate. The high part is fixed *before* coefficients are
-drawn. A prover allowed to supply arbitrary upper bits after seeing a
-coefficient could erase certain high-bit errors. Boolean wires instead
-use AND and XOR on active bits. The PRSS stream held by the honest pair
-masks the wire entering a corrupt recipient. No intermediate clear value
-is opened. U has a copy of z_i, rho_i, x_i and y_i. V has rho_(i+1),
-x_(i+1) and y_(i+1). Together the honest parties define the expected
-components even if P uses unrelated local buffers.
+P sends z_i to U using the original ABY3 rotate. The wrappers take
+immutable snapshots of the inputs and output. Both ABY3 kernels consume
+one output-sized pair of PRSS arrays. A private pre-call copy of PrgState
+replays precisely that draw for the local audit record, without advancing
+or replacing the live stream. The copy is never used for fresh masks.
+Changing the ABY3 draw order or allowing concurrent kernels would require
+revisiting this integration. The Boolean online equations use AND and XOR
+on the active bits. The honest pair's PRSS masks the wire received by a
+corrupt server. No intermediate value is opened.
 
-U's claim is z_i - rho_i - x_i y_i and V's is rho_(i+1). Their sum must
-equal the inner product of U's (x_i,y_i) with V's (y_(i+1),x_(i+1)).
-Weights multiply both U terms and both claim shares. A matrix uses
-independent left and right weights to project the equation to a scalar
-before concatenation. Each bit of a binary equation embeds in GF(2^128)
-with modulus X^128 + X^7 + X^2 + X + 1. No packed integer carry enters it.
+At verification time, zero-extend the individual 64-bit operands and
+masks before recomputing the following difference in Z/(2^128), including
+the full inner sum in each matrix output.
+
+    h_i = D_i + rho_i - rho_(i+1) - z_i mod 2^128,
+    delta_i = floor(h_i / 2^64).
+
+For honest P the low half of h_i is zero. P and V take a fresh private
+64-bit PRSS word t per output. P sends u = delta_i - t mod 2^64 to U.
+The two shares arrive before the verifiers release the initial batch
+challenge. U gets no clear correction and V receives no z_i. U and V
+then use the following additive claim shares in Z/(2^128).
+
+    U: z_i - rho_i - x_i y_i + 2^64 u
+    V: rho_(i+1) + 2^64 t
+
+Their sum should equal x_i y_(i+1) + y_i x_(i+1) for a scalar product.
+For matrices the second summand is X_(i+1) Y_i, preserving the operand
+order. U holds the first components and V the second. Together the honest
+verifiers define the expected relation even if P uses different local
+buffers. Any choice of the correction preserves the low 64 bits. It must
+be fixed before the coefficients, since adaptive upper bits could cancel
+a projected error. Each output costs 8 bytes online and another 8 for the
+masked correction, per party, before proof traffic and framing.
+
+Each scalar equation has a fresh weight. Each matrix equation uses
+independent row and column weights and is projected bilinearly before
+concatenation. Corrections are per output, including for matrices.
+For Boolean products, embed each bit in GF(2^128) with modulus
+X^128 + X^7 + X^2 + X + 1.
 
 ## Interactive distributed check
 
@@ -80,16 +108,26 @@ its entire challenge history to the honest prover's before releasing
 masked values. Challenge agreement matters because a verifier could
 otherwise use different projections to extract information.
 
-The scalar path splits each vector into q <= 4 rows, zero padding the tail. P additively
-shares every entry of H, the matrix of row-pair inner products. The verifiers
-record the difference of their old claim and the trace of H. Independent
-random row weights r and s fold the vectors and replace the claim by
-r^T H s. Repeat down to at most 64 columns. In the last step append two
-fresh independent random mask rows with coefficient one, excluded from
-the trace. P gives U only its own mask row and V only its own. Each
-verifier learns the other side's masked vector, its share of the final
-claim and its trace residuals. Check the final dot product and every
-residual individually. All ranks exchange accept flags.
+Split the vectors into at most q rows and zero-pad their tails. P shares
+the matrix H of row-pair inner products additively between U and V. The
+verifiers record the old claim minus the trace of H. Independent random
+row weights r and s fold the vectors and replace the claim by r^T H s.
+Repeat until a reduction produces at most 64 columns. In the final round,
+append independent random rows to the two operands, with coefficient one
+and excluded from the trace. U gets the left mask and V the right mask.
+Each verifier learns only the other side's masked vector, its final claim
+share and the trace residuals at opening.
+
+Arithmetic uses q = 8. Both paths share the lifting, initial combination
+and first q-by-q core of H. The first fold reads the common vector once.
+Each path uses fresh independently sampled contributions in every round,
+including the first projection. Both proof shares for both paths must
+be fixed before either challenge is available to a corrupt prover. Later
+matrices, terminal mask rows, border cells and masked openings are separate.
+Even a one-round proof shares only the core. Both challenge histories are
+checked before opening. The shared trace is tested once and all subsequent
+traces and both terminal dot products must pass individually. All parties
+exchange accept flags. Binary proofs retain one path with q = 4.
 
 Starting at 8192 binary ANDs the first reduction packs 16 consecutive
 equations per column, with weight R_i C_j on row i of column j. The
@@ -116,29 +154,65 @@ the replicated interpretation by induction.
 
 ## Soundness accounting
 
-In the ideal uniform-coefficient hybrid, a false scalar relation persists
-unless a random projection kills its error. If the trace check passes, at
-least one entry of the matrix error has valuation no greater than that
-of the incoming error. Each linear projection can increase the minimum
-2-adic valuation by at most a geometrically distributed loss with tail
-Pr[loss >= j] <= 2^(-j). Condition on all coefficients but one attaining
-the minimum. Its odd part is invertible. An affine constant (the fixed mask
-coefficient) can only force a smaller loss when it has lower valuation.
-This argument applies conditionally at every level, including the two
-initial projections on a block diagonal matrix of independent gates.
-Starting with a false low limb, at least 193 lost bits are needed to reach
-zero. With t = 2 + 2L projections at L levels, the tail is bounded by the
-probability of fewer than t heads in 193+t-1 fair tosses. In the binary
-field the initial weighted sum fails with probability at most 2/2^128 and
-each bilinear test adds at most 2/2^128 by the degree bound.
+The following bounds use the ideal uniform-coefficient hybrid. A nonzero
+low-limb error has 2-adic valuation at most 63. It must lose at least
+128 - 63 = 65 bits of precision to disappear. If a trace test passes, at
+least one core entry of the matrix error has valuation no greater than
+the incoming error. In one random linear projection, condition on all but
+a coefficient of minimum valuation. Its odd part is invertible. Thus
+the probability of at least j bits of additional loss is at most 2^(-j).
+A fixed additive term cannot increase this bound. At the masked terminal
+step first select an original column containing such a core entry. The
+mask row is an affine term in the projection of this column. The mask
+column is an affine term in the second projection.
 
-Run `python3 soundness.py` to recompute. With at most 2^32 inner-product
-terms per check the bounds are below 2^-105 and 2^-123 respectively. A
-Hadamard product or AND bit contributes two terms. A matrix m by k times
-k by n contributes 2k terms after projection. The code rejects larger
-proofs. The schedule estimates snapshot and projection memory, flushing
-at a public gate boundary after the estimate reaches 512 MiB. This is not
-a hard allocation cap. Apply a union bound across checks and executions.
+The initial batch costs at most two **shared** linear projections.
+View the separate matrices as blocks with independent row/column weights.
+Scalar errors can be included in a constant row with independent column
+weights. A single shared projection suffices if a scalar error attains
+the minimum. The two-projection bound covers both cases.
+
+Let Q(t,b) bound the probability of losing at least b bits in t projections.
+For b > 0 it is the probability of fewer than t heads in b+t-1 fair tosses.
+
+    Q(t,b) = sum_{j=0}^{t-1} binom(b+t-1,j) / 2^(b+t-1)
+    Q(t,0) = 1
+
+For L reductions per path, including the final masked one, the bound is
+
+    Q(2,65) + sum_{i=0}^{64} (i+1)/2^(i+2) * Q(2L,65-i)^2.
+
+The sum conditions on the dominating loss i of two shared geometric
+variables. Only the conditional continuation bound is squared. A prover
+may adapt later proof matrices using both paths' previous challenges.
+Given the prefix, the two current matrices are fixed before fresh,
+independent projections. The product of the two remaining Q bounds is
+therefore a valid backward-induction bound even for such adaptation.
+Simply squaring a single-path probability would undercount shared errors.
+
+Run `python3 soundness.py` to check exact rational values using both a
+binomial formula and a recurrence. With at most 2^21 concatenated terms,
+q = 8 and terminal length 64, L <= 5. The worst single-path bound is
+2^-33.36. The dual bound is below 2^-47.54 per arithmetic batch. In the
+binary field, the degree bound is at most 2/2^128 initially and 2/2^128
+per reduction, below 2^-123 for at most 2^32 terms.
+
+A scalar product or AND bit contributes two terms. A projected m-by-k
+times k-by-n product contributes 2k. Oversized Hadamard records are
+split locally, and oversized matrix inner dimensions use separately
+checked partial products that are added locally. Arithmetic batches flush
+before exceeding the term cap. A public 512 MiB memory estimate can also
+trigger a check. This estimate is advisory.
+
+With one corrupt server only one prover can submit false low wires.
+A conservative union bound over 128 batches of each kind is below 2^-40.54.
+This is an example accounting budget, not a runtime limit. Within one
+fail-closed invocation, a wrong result requires acceptance of the first
+batch containing a false online equation. Which batch is first is fixed
+before its fresh coefficients. Conditioning on that prefix gives the
+per-batch bound, without assuming independent executions. Budget separately
+for repeated invocations and retries. High-only corrections cannot alter
+an online output and need not satisfy the low-wire error bound.
 
 ### Randomness assumptions
 
@@ -163,7 +237,7 @@ actions. For a reduction based on a hidden-seed PRG test, the distinguisher
 can generate the prefix, test this single transition on its challenge
 string, and stop without continuing the public transcript. For the ring,
 weight the transition by the remaining geometric-tail bound given the
-new valuation, clipped at 256. That weight is efficiently computable
+new valuation, clipped at 128. After the fork use the product potential. That weight is efficiently computable
 and lies in [0,1]. Averaging over real prefixes and telescoping the
 potential over rounds gives one distinguishing term per expansion.
 Replacing entire transcripts after publishing their seeds would be
@@ -192,8 +266,10 @@ precision and ranges that avoid unintended fixed-point overflow.
 ## References and deviations
 
 - [Li et al., CCS 2024, §4 and §5](https://eprint.iacr.org/2024/700).
-  The implementation uses wider online wires, matrix projections, explicit
-  trace residuals and a masked vector terminal check.
+  See §4.1.1 for deferred correction and Appendix G.6.2 for sharing work
+  across two recursive checks. The matrix projections, explicit trace
+  residuals and masked vector terminal check here require the separate
+  analysis above.
 - [Li et al., USENIX Security 2023](https://www.usenix.org/conference/usenixsecurity23/presentation/li-yun).
   The distributed two-verifier approach and need for terminal masking
   motivate the binary path. Here the check uses a characteristic-two field

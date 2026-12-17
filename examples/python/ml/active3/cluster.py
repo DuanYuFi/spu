@@ -322,7 +322,7 @@ def main():
     p.add_argument(
         "--abort-test",
         action="store_true",
-        help="run the separate 12-case MLP fault suite using TLS",
+        help="run the separate 21-case MLP fault suite using TLS",
     )
     args = p.parse_args()
     if args.abort_test and (args.delay_ms or args.fresh_runtime or args.plain_brpc):

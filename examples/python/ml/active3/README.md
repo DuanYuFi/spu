@@ -230,8 +230,9 @@ The runner supplies a separate test program over SSH. No fault code is
 loaded by the timing worker. Each attempt opens a new authenticated link
 and runtime, completes a clean inference, and repeats with just one
 sender flipping one bit before TLS framing. The test rotates that sender
-across all ranks and targets a matrix wire, an AND wire, and off-diagonal
-entries in both proof types. An off-diagonal error preserves the trace
+across all ranks. Seven targets per sender cover an FM64 matrix wire, an
+AND wire, a masked overflow correction, the shared arithmetic core, each
+recursive path separately and the binary core. An off-diagonal error preserves the trace
 and tests the random projections. A successful case must report a product
 failure and block the old result on all ranks. A disconnect or timeout
 fails the test. The frame indices deliberately bind this test to the

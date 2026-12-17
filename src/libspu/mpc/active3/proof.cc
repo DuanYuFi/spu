@@ -13,6 +13,46 @@
 #include "libspu/mpc/active3/field.h"
 
 namespace spu::mpc::active3 {
+// k=s=64. Only the upper half is a free correction. In particular, even
+// a dishonest prover choosing an arbitrary correction cannot change z mod 2^64.
+Word Gate::correction(size_t index) const {
+  Ring h = Ring(rho[index][0]) - rho[index][1] - z[index][0];
+  const size_t row = inner ? (index / cols) * inner : index;
+  const size_t col = inner ? index % cols : index;
+  for (size_t j = 0; j < (inner ? inner : 1); ++j) {
+    const Pair& a = x[row + j];
+    const Pair& b = y[col + j * cols];
+    // Extend BEFORE summing. Both the matrix accumulation and the
+    // subtraction of the online masks can wrap in the original ring.
+    h += Ring(a[0]) * (Ring(b[0]) + b[1]) + Ring(a[1]) * b[0];
+  }
+  return Word(h >> 64);
+}
+
+void Audit::record(Gate g) {
+  SPU_ENFORCE(running, "ACTIVE3 requires device execution");
+  if (g.terms() > kMaxTerms) {
+    // Slice large Hadamard snapshots without adding online messages.
+    SPU_ENFORCE(!g.inner, "matrix inner dimension exceeds ACTIVE3 check limit");
+    for (size_t i = 0; i < g.x.size(); i += kMaxTerms / 2) {
+      size_t end = std::min(g.x.size(), i + kMaxTerms / 2);
+      auto part = [&](const Vec& v) {
+        return Vec(v.begin() + i, v.begin() + end);
+      };
+      record(Gate{part(g.x), part(g.y), part(g.z), part(g.rho)});
+    }
+    return;
+  }
+  if (terms + g.terms() > kMaxTerms) check();
+  terms += g.terms();
+  // Public sizes only. The term limit is hard, the memory estimate soft.
+  bytes += (g.x.size() + g.y.size()) * sizeof(Pair);
+  bytes += g.bits ? g.z.size() * (32 + 20 * g.bits)
+                  : g.z.size() * 64 + g.terms() * 160;
+  gates.emplace_back(std::move(g));
+  if (terms == kMaxTerms || bytes >= (size_t{1} << 29)) check();
+}
+
 namespace {
 using Seed = uint128_t;
 using Seeds = std::array<Seed, 3>;
@@ -36,14 +76,55 @@ std::vector<T> receive(Link& l, size_t src, size_t n) {
 // Each verifier samples after receiving its share of a proof. A rushing
 // prover must fix BOTH shares before learning the XOR. Each party is U
 // for its successor and V for its predecessor.
-Seeds coins(Link& l) {
-  std::vector<Seed> a{yacl::crypto::SecureRandSeed(),
-                      yacl::crypto::SecureRandSeed()};
+template <size_t Paths = 1>
+std::array<Seeds, Paths> challenges(Link& l) {
+  std::vector<Seed> a(2 * Paths);
+  for (auto& v : a) v = yacl::crypto::SecureRandSeed();
   send(l, l.NextRank(), a);
   send(l, l.PrevRank(), a);
-  auto n = receive<Seed>(l, l.NextRank(), 2);
-  auto p = receive<Seed>(l, l.PrevRank(), 2);
-  return {p[0] ^ n[1], a[0] ^ p[1], a[1] ^ n[0]};
+  auto n = receive<Seed>(l, l.NextRank(), a.size());
+  auto p = receive<Seed>(l, l.PrevRank(), a.size());
+  std::array<Seeds, Paths> result;
+  for (size_t j = 0; j < Paths; ++j) {
+    const size_t i = 2 * j;
+    result[j] = {p[i] ^ n[i + 1], a[i] ^ p[i + 1], a[i + 1] ^ n[i]};
+  }
+  return result;
+}
+Seeds coins(Link& l) { return challenges(l)[0]; }
+
+struct Corrections {
+  std::vector<Word> u, v;
+};
+
+// P locally computes delta. V already shares a fresh t with P via PRSS.
+// P sends only delta-t to U. As V for the preceding prover we retain
+// self, while as U for the next prover we receive its masked correction.
+// Complete the transfer before issuing ANY batch or projection challenge.
+Corrections lift(Link& l, PrgState& prg, const std::vector<Gate>& gates) {
+  size_t total = 0;
+  for (auto& g : gates)
+    if (!g.bits) total += g.z.size();
+  std::vector<Word> self(total), next(total);
+  prg.fillPrssPair(self.data(), next.data(), total,
+                   PrgState::GenPrssCtrl::Both);
+  size_t pos = 0;
+  for (auto& g : gates) {
+    if (g.bits) continue;
+    auto compute = [&](int64_t begin, int64_t end) {
+      for (size_t j = begin; j < size_t(end); ++j)
+        next[pos + j] = g.correction(j) - next[pos + j];
+    };
+    size_t width = std::max<size_t>(1, g.inner);
+    if (g.z.size() > 32768 / width)
+      yacl::parallel_for(0, g.z.size(), std::max<size_t>(1, 4096 / width),
+                         compute);
+    else
+      compute(0, g.z.size());
+    pos += g.z.size();
+  }
+  send(l, l.PrevRank(), next);
+  return {receive<Word>(l, l.NextRank(), total), std::move(self)};
 }
 
 template <class T>
@@ -54,46 +135,50 @@ struct Argument {
 template <class T>
 using Triple = std::array<Argument<T>, 3>;
 
-Triple<Wide> arithmetic(const std::vector<Gate>& gates, const Seeds& seeds) {
+Triple<Ring> arithmetic(const std::vector<Gate>& gates, const Corrections& hi,
+                        const Seeds& seeds) {
   size_t count = 0, terms = 0;
   for (auto& g : gates)
     if (!g.bits) {
       count += g.inner ? g.rows + g.cols : g.x.size();
-      terms += 2 * (g.inner ? g.inner : g.x.size());
+      terms += g.terms();
     }
-  SPU_ENFORCE(terms <= (uint64_t(1) << 32), "arithmetic audit too large");
-  Triple<Wide> ret;
+  SPU_ENFORCE(terms <= Audit::kMaxTerms, "arithmetic audit too large");
+  Triple<Ring> ret;
   auto build = [&](int64_t begin, int64_t end) {
     for (int r = begin; r < end; r++) {
       auto& a = ret[r];
       const bool left = r != V, right = r != U;
       const size_t u = r == U ? 1 : 0, v = r == V ? 0 : 1;
-      if (left) a.x.reserve(terms + 4);
-      if (right) a.y.reserve(terms + 4);
-      auto w = yacl::crypto::PrgAesCtr<Wide>(seeds[r], count);
-      size_t t = 0;
+      if (left) a.x.reserve(terms + 7);
+      if (right) a.y.reserve(terms + 7);
+      auto w = yacl::crypto::PrgAesCtr<Ring>(seeds[r], count);
+      size_t t = 0, offset = 0;
       for (auto& g : gates) {
         if (g.bits) continue;
-        auto output = [&](size_t j) {
-          Wide z{};
-          if (left) z = g.lifted[j][u] - g.masks[j][u];
-          if (right) z = z + g.masks[j][v];
-          return z;
+        size_t start = offset;
+        offset += g.z.size();
+        auto output = [&](size_t j) -> Ring {
+          if (r == U)
+            return Ring(g.z[j][1]) - g.rho[j][1] +
+                   (Ring(hi.u[start + j]) << 64);
+          if (r == V) return Ring(g.rho[j][0]) + (Ring(hi.v[start + j]) << 64);
+          return 0;  // P proves the cross terms and never supplies the claim.
         };
         if (!g.inner) {
           for (size_t j = 0; j < g.x.size(); j++) {
             auto weight = w[t++];
-            Wide z = output(j);
             if (left) {
               a.x.push_back(weight * g.x[j][u]);
               a.x.push_back(weight * g.y[j][u]);
-              z = z - Wide::mul64(g.x[j][u], g.y[j][u]);
             }
             if (right) {
-              a.y.push_back(Wide{g.y[j][v]});
-              a.y.push_back(Wide{g.x[j][v]});
+              a.y.push_back(Ring{g.y[j][v]});
+              a.y.push_back(Ring{g.x[j][v]});
             }
-            a.claim = a.claim + weight * z;
+            if (r == U)
+              a.claim += weight * (output(j) - Ring(g.x[j][u]) * g.y[j][u]);
+            if (r == V) a.claim += weight * output(j);
           }
           continue;
         }
@@ -102,14 +187,16 @@ Triple<Wide> arithmetic(const std::vector<Gate>& gates, const Seeds& seeds) {
         auto row = w.data() + t;
         auto col = row + g.rows;
         t += g.rows + g.cols;
-        for (size_t i = 0; i < g.rows; i++) {
-          Wide z{};
-          for (size_t j = 0; j < g.cols; j++)
-            z = z + col[j] * output(i * g.cols + j);
-          a.claim = a.claim + row[i] * z;
+        if (r != P) {
+          for (size_t i = 0; i < g.rows; i++) {
+            Ring z{};
+            for (size_t j = 0; j < g.cols; j++)
+              z = z + col[j] * output(i * g.cols + j);
+            a.claim = a.claim + row[i] * z;
+          }
         }
         for (size_t h = 0; h < g.inner; h++) {
-          Wide xl{}, xr{}, yl{}, yr{};
+          Ring xl{}, xr{}, yl{}, yr{};
           for (size_t i = 0; i < g.rows; i++) {
             auto& x = g.x[i * g.inner + h];
             if (left) xl = xl + row[i] * x[u];
@@ -123,7 +210,7 @@ Triple<Wide> arithmetic(const std::vector<Gate>& gates, const Seeds& seeds) {
           if (left) {
             a.x.push_back(xl);
             a.x.push_back(yl);
-            a.claim = a.claim - xl * yl;
+            if (r == U) a.claim -= xl * yl;
           }
           if (right) {
             a.y.push_back(yr);
@@ -198,106 +285,197 @@ void fold(std::vector<T>& x, const T* r, size_t q, size_t m) {
   x.resize(m);
 }
 
-// A prover secret-shares the full matrix of pairwise row products.
-// Its trace is the old claim. A fresh bilinear projection makes a
-// shorter claim. In the final round an extra row masks both openings.
+// Read the large shared input once. Worker j can overwrite the first
+// row only after both projections of column j have consumed that row.
+void forkFold(std::vector<Ring>& x, std::vector<Ring>& out, const Ring* r,
+              const Ring* s, size_t q, size_t m) {
+  out.resize(m);
+  yacl::parallel_for(0, m, 4096, [&](int64_t begin, int64_t end) {
+    for (size_t j = begin; j < size_t(end); ++j) {
+      Ring u = 0, v = 0;
+      for (size_t i = 0; i < q; ++i) {
+        Ring value = x[i * m + j];
+        u += r[i] * value;
+        v += s[i] * value;
+      }
+      x[j] = u;
+      out[j] = v;
+    }
+  });
+  x.resize(m);
+}
+
+// One q-by-q core in the first round, then a core per path. The last
+// round appends a column, a row and a private mask vector per path.
+// Even a one-round check shares only the core, never the masking data.
+struct Layout {
+  size_t q, cores, paths, m;
+  bool last;
+  size_t coreSize() const { return cores * q * q; }
+  size_t cells() const { return coreSize() + (last ? paths * (2 * q + 1) : 0); }
+  size_t mask(size_t path) const { return cells() + path * m; }
+  size_t length() const { return cells() + (last ? paths * m : 0); }
+  size_t cell(size_t path, size_t i, size_t j) const {
+    if (i < q && j < q) return ((cores == 1 ? 0 : path) * q + i) * q + j;
+    return coreSize() + path * (2 * q + 1) + (i == q ? q + j : i);
+  }
+};
+
+// Arithmetic repeats the recursion from the first H, in lockstep.
+// Commit both proof shares (including both mask borders if present)
+// before the verifiers contribute to either projection challenge.
 template <class T>
-bool verify(Link& l, Triple<T> a, Seeds seeds,
+bool verify(Link& l, Triple<T> initial, Seeds seeds,
             std::array<std::vector<T>, 3> residual = {},
             std::array<std::vector<Seed>, 3> history = {}) {
-  for (;;) {
-    size_t n = a[P].x.size();
-    size_t q = std::min<size_t>(4, n);
+  constexpr bool ring = std::is_same_v<T, Ring>;
+  constexpr size_t paths = ring ? 2 : 1;
+  std::array<Triple<T>, paths> lanes;
+  lanes[0] = std::move(initial);
+  for (size_t r = 0; r < 3; ++r) history[r].push_back(seeds[r]);
+
+  for (size_t round = 0;; ++round) {
+    size_t n = lanes[0][P].x.size();
+    size_t q = std::min<size_t>(ring ? 8 : 4, n);
     SPU_ENFORCE(q > 0);
     size_t m = (n + q - 1) / q;
     bool last = m <= 64;
+    bool shared = ring && round == 0 && !last;
+    if constexpr (ring) {
+      // Small one-round proofs need two independent mask borders.
+      if (!round && last) lanes[1] = lanes[0];
+    }
     size_t d = q + size_t(last);
-    for (size_t r = 0; r < 3; r++) {
-      history[r].push_back(seeds[r]);
-      if (r != V) a[r].x.resize(m * d);
-      if (r != U) a[r].y.resize(m * d);
+    Layout layout{q, round ? paths : 1, paths, m, last};
+    auto first = yacl::crypto::PrgAesCtr<T>(yacl::crypto::SecureRandSeed(),
+                                            layout.length());
+    std::vector<T> second(layout.length());
+    for (size_t p = 0; p < (shared ? 1 : paths); ++p) {
+      auto& a = lanes[p];
+      for (size_t r = 0; r < 3; r++) {
+        if (r != V) a[r].x.resize(m * d);
+        if (r != U) a[r].y.resize(m * d);
+      }
+      if (last) {
+        auto mask =
+            yacl::crypto::PrgAesCtr<T>(yacl::crypto::SecureRandSeed(), 2 * m);
+        std::copy_n(mask.data(), m, a[P].x.data() + q * m);
+        std::copy_n(mask.data() + m, m, a[P].y.data() + q * m);
+        std::copy_n(mask.data(), m, first.data() + layout.mask(p));
+        std::copy_n(mask.data() + m, m, second.data() + layout.mask(p));
+      }
     }
-    size_t len = d * d + (last ? m : 0);
-    auto first =
-        yacl::crypto::PrgAesCtr<T>(yacl::crypto::SecureRandSeed(), len);
-    std::vector<T> second(len);
-    if (last) {
-      auto mask =
-          yacl::crypto::PrgAesCtr<T>(yacl::crypto::SecureRandSeed(), 2 * m);
-      std::copy_n(mask.data(), m, a[P].x.data() + q * m);
-      std::copy_n(mask.data() + m, m, a[P].y.data() + q * m);
-      std::copy_n(mask.data(), m, first.data() + d * d);
-      std::copy_n(mask.data() + m, m, second.data() + d * d);
-    }
-    // Cells are independent. Only the calling thread uses the link.
+    // Compute the large first product matrix exactly once.
     auto cells = [&](int64_t begin, int64_t end) {
-      for (size_t cell = begin; cell < size_t(end); cell++) {
-        second[cell] = dot(a[P].x.data() + (cell / d) * m,
-                           a[P].y.data() + (cell % d) * m, m) -
-                       first[cell];
+      for (size_t k = begin; k < size_t(end); ++k) {
+        size_t p = k / (q * q);
+        const auto& a = lanes[p][P];
+        second[k] =
+            dot(a.x.data() + (k / q % q) * m, a.y.data() + (k % q) * m, m) -
+            first[k];
       }
     };
     if (m >= 2048)
-      yacl::parallel_for(0, d * d, 1, cells);
+      yacl::parallel_for(0, layout.coreSize(), 1, cells);
     else
-      cells(0, d * d);
+      cells(0, layout.coreSize());
+    if (last) {
+      for (size_t p = 0; p < paths; ++p) {
+        const auto& a = lanes[p][P];
+        auto border = [&](size_t i, size_t j) {
+          size_t k = layout.cell(p, i, j);
+          second[k] = dot(a.x.data() + i * m, a.y.data() + j * m, m) - first[k];
+        };
+        for (size_t i = 0; i < q; ++i) border(i, q);
+        for (size_t j = 0; j <= q; ++j) border(q, j);
+      }
+    }
     send(l, l.PrevRank(), first);
     send(l, l.NextRank(), second);
-    auto u = receive<T>(l, l.NextRank(), len);
-    auto v = receive<T>(l, l.PrevRank(), len);
+    auto u = receive<T>(l, l.NextRank(), layout.length());
+    auto v = receive<T>(l, l.PrevRank(), layout.length());
+    auto next = challenges<paths>(l);
     if (last) {
-      std::copy_n(u.data() + d * d, m, a[U].x.data() + q * m);
-      std::copy_n(v.data() + d * d, m, a[V].y.data() + q * m);
-    }
-    seeds = coins(l);
-    for (size_t r = 0; r < 3; r++) {
-      auto w = yacl::crypto::PrgAesCtr<T>(seeds[r], 2 * d);
-      if (last) {
-        w[q] = T{1};
-        w[d + q] = T{1};
+      for (size_t p = 0; p < paths; ++p) {
+        std::copy_n(u.data() + layout.mask(p), m, lanes[p][U].x.data() + q * m);
+        std::copy_n(v.data() + layout.mask(p), m, lanes[p][V].y.data() + q * m);
       }
-      if (r != V) fold(a[r].x, w.data(), d, m);
-      if (r != U) fold(a[r].y, w.data() + d, d, m);
-      if (r == P) continue;
-      auto& h = r == U ? u : v;
-      T err = a[r].claim;
-      for (size_t i = 0; i < q; i++) err = err - h[i * d + i];
-      residual[r].push_back(err);
-      T z{};
-      for (size_t i = 0; i < d; i++)
-        for (size_t j = 0; j < d; j++) z = z + w[i] * w[d + j] * h[i * d + j];
-      a[r].claim = z;
+    }
+    for (size_t r = 0; r < 3; ++r) {
+      std::array<std::vector<T>, paths> weights;
+      for (size_t p = 0; p < paths; ++p) {
+        history[r].push_back(next[p][r]);
+        weights[p] = yacl::crypto::PrgAesCtr<T>(next[p][r], 2 * d);
+        if (last) {
+          weights[p][q] = T{1};
+          weights[p][d + q] = T{1};
+        }
+      }
+      if constexpr (ring) {
+        if (shared) {
+          if (r != V)
+            forkFold(lanes[0][r].x, lanes[1][r].x, weights[0].data(),
+                     weights[1].data(), q, m);
+          if (r != U)
+            forkFold(lanes[0][r].y, lanes[1][r].y, weights[0].data() + q,
+                     weights[1].data() + q, q, m);
+        }
+      }
+      for (size_t p = 0; p < paths; ++p) {
+        auto& a = lanes[p];
+        const auto& w = weights[p];
+        if (!shared) {
+          if (r != V) fold(a[r].x, w.data(), d, m);
+          if (r != U) fold(a[r].y, w.data() + d, d, m);
+        }
+        if (r == P) continue;
+        auto& h = r == U ? u : v;
+        if (p < layout.cores) {
+          T err = a[r].claim;
+          for (size_t i = 0; i < q; i++) err = err - h[layout.cell(p, i, i)];
+          residual[r].push_back(err);
+        }
+        T z{};
+        for (size_t i = 0; i < d; i++)
+          for (size_t j = 0; j < d; j++)
+            z = z + w[i] * w[d + j] * h[layout.cell(p, i, j)];
+        a[r].claim = z;
+      }
     }
     if (last) break;
   }
 
-  // A malicious verifier could equivocate on its seed. The honest
-  // verifier checks with the prover before releasing any residuals.
-  for (size_t r = 0; r < 3; r++) history[r].push_back(seeds[r]);
+  // Reject equivocation on either path before releasing any openings.
   send(l, l.PrevRank(), history[P]);
   send(l, l.NextRank(), history[P]);
-  SPU_ENFORCE(
-      receive<Seed>(l, l.NextRank(), history[U].size()) == history[U] &&
-          receive<Seed>(l, l.PrevRank(), history[V].size()) == history[V],
-      "active3 challenge mismatch");
+  auto nh = receive<Seed>(l, l.NextRank(), history[U].size());
+  auto ph = receive<Seed>(l, l.PrevRank(), history[V].size());
+  SPU_ENFORCE(nh == history[U] && ph == history[V],
+              "active3 challenge mismatch");
   bool ok = true;
+  const size_t traces = residual[U].size();
   for (int r : {U, V}) {
     auto& h = residual[r];
-    h.push_back(a[r].claim);
-    auto& x = r == U ? a[r].x : a[r].y;
-    h.insert(h.end(), x.begin(), x.end());
+    for (auto& a : lanes) {
+      h.push_back(a[r].claim);
+      auto& x = r == U ? a[r].x : a[r].y;
+      h.insert(h.end(), x.begin(), x.end());
+    }
     send(l, r == U ? l.PrevRank() : l.NextRank(), h);
   }
   for (int r : {U, V}) {
     auto& h = residual[r];
     auto other = receive<T>(l, r == U ? l.PrevRank() : l.NextRank(), h.size());
-    size_t m = a[P].x.size(), offset = h.size() - m;
-    for (size_t j = 0; j + 1 < offset; j++) ok &= (h[j] + other[j] == T{});
-    ok &= (h[offset - 1] + other[offset - 1] ==
-           dot(h.data() + offset, other.data() + offset, m));
+    for (size_t j = 0; j < traces; j++) ok &= (h[j] + other[j] == T{});
+    size_t m = lanes[0][P].x.size();
+    for (size_t p = 0; p < paths; ++p) {
+      size_t k = traces + p * (m + 1);
+      ok &= (h[k] + other[k] == dot(h.data() + k + 1, other.data() + k + 1, m));
+    }
   }
   return ok;
 }
+
 // For the first binary reduction, arrange consecutive gates in columns
 // of 16 bits. Independent row and column weights define a bilinear check.
 // The remaining proof is identical to verify(), including terminal masking.
@@ -319,7 +497,7 @@ struct Packed {
                          g.z[i][1] ^ g.rho[i][1] ^ (g.x[i][1] & g.y[i][1]),
                          g.rho[i][0]};
         for (size_t k = 0; k < 6; ++k) {
-          auto v = Wide::D(fields[k] & keep) << (offset % rows);
+          auto v = F::D(fields[k] & keep) << (offset % rows);
           for (size_t j = offset / rows; j * rows < offset + g.bits; ++j) {
             values[j][k] |= uint16_t(v);
             v >>= rows;
@@ -471,8 +649,9 @@ void Audit::check() {
   }
   bool ok = true;
   if (has_a) {
+    auto hi = lift(*link, prg, gates);
     auto seed = coins(*link);
-    ok &= verify(*link, arithmetic(gates, seed), seed);
+    ok &= verify(*link, arithmetic(gates, hi, seed), seed);
   }
   if (has_b) {
     ok &= verifyBinary(*link, gates);
@@ -486,5 +665,6 @@ void Audit::check() {
               "active3 product check failed");
   gates.clear();
   bytes = 0;
+  terms = 0;
 }
 }  // namespace spu::mpc::active3

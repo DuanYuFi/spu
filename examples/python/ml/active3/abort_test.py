@@ -19,15 +19,19 @@ from common import config, decode
 
 from spu import api, libspu
 
-# Expected byte lengths and the 0-based index of the byte to change.
-# The first layer has 30 products. Flip bit 63 on the arithmetic wire.
-# Both proof changes touch H[0,1], an off-diagonal entry. Its value has
-# no effect on the trace. Detecting it requires the random projections.
+# Exact frame (one-based), expected byte length and byte to change on
+# the prover-to-predecessor channel in this compiled MLP. The first two
+# frames carry input agreement. Arithmetic and AND wires are both 240 B.
+# H[0,1] is absent from the trace, so detection needs the projections.
+# The two separated cores in the final round start 64 ring words apart.
 FAULTS = {
-    "matrix_wire": (30 * 32, 7),
-    "and_wire": (30 * 8, 0),
-    "ring_off_diagonal": (4 * 4 * 32, 32),
-    "binary_off_diagonal": (16 * 16 * 16, 16),
+    "matrix_wire": (3, 30 * 8, 7),
+    "and_wire": (4, 30 * 8, 0),
+    "correction": (80, 753 * 8, 0),
+    "ring_off_diagonal": (82, 8 * 8 * 16, 16),
+    "first_path": (84, 2 * (81 + 25) * 16, 16),
+    "second_path": (84, 2 * (81 + 25) * 16, (64 + 1) * 16),
+    "binary_off_diagonal": (89, 16 * 16 * 16, 16),
 }
 
 
@@ -39,21 +43,16 @@ def check(rank, peers, session, prover, fault, exe, shares):
         desc.add_party(f"p{i}", peer)
     link = tls_channel.create(desc, rank, Path("credentials"))
     original = tls_channel.Channel.SendAsync
-    size, offset = FAULTS[fault]
+    frame, size, offset = FAULTS[fault]
     frames = []
     changed = []
 
     def send(ch, key, buf):
         if ch.src == prover and ch.dst == (prover - 1) % 3:
-            previous = frames[-1] if frames else 0
             frames.append(len(buf))
-            # This is the first 30-wide dot, the first 64-bit AND, or
-            # the first proof share of that type after a two-seed coin.
-            if (
-                not changed
-                and len(buf) == size
-                and (fault.endswith("_wire") or previous == 32)
-            ):
+            if len(frames) == frame:
+                if len(buf) != size:
+                    raise AssertionError(f"incorrect frame size {fault} {frames}")
                 tmp = bytearray(buf)
                 tmp[offset] ^= 128
                 buf = bytes(tmp)

@@ -4,9 +4,9 @@
 
 #include <algorithm>
 #include <cstring>
+#include <type_traits>
 
 #include "yacl/crypto/hash/blake3.h"
-#include "yacl/utils/parallel.h"
 
 #include "libspu/mpc/aby3/arithmetic.h"
 #include "libspu/mpc/aby3/boolean.h"
@@ -72,77 +72,45 @@ Array boolean(const Vec& v, const Shape& shape, size_t b) {
   return z;
 }
 
-void record(Ctx* ctx, Gate g) {
+// Run the original SPU kernels, including their PRSS, scheduling and FM64
+// rotate. Both kernels draw exactly one output-sized pair from the current
+// PRSS position. Reproduce just that draw on a private copy for the audit.
+// The copy never supplies fresh randomness or advances the live stream.
+template <class Kernel>
+Array checkedProduct(Ctx* ctx, const Array& x, const Array& y) {
   auto* audit = ctx->getState<Audit>();
   SPU_ENFORCE(audit->running, "ACTIVE3 requires device execution");
-  // Estimate the snapshot plus projected vectors. The packed reduction
-  // expands only one column per 16 bits. Flush only at public boundaries.
-  audit->bytes += (g.x.size() + g.y.size()) * sizeof(Pair);
-  if (g.bits)
-    audit->bytes += g.z.size() * (32 + 20 * g.bits);
-  else
-    audit->bytes +=
-        g.lifted.size() * 160 + (g.inner ? g.inner : g.x.size()) * 320;
-  audit->gates.emplace_back(std::move(g));
-  if (audit->bytes >= size_t(1) << 29) audit->check();
+  Gate g;
+  g.x = unpack(x);
+  g.y = unpack(y);
+  if constexpr (std::is_same_v<Kernel, aby3::MatMulAA>) {
+    g.rows = x.shape()[0];
+    g.inner = x.shape()[1];
+    g.cols = y.shape()[1];
+    SPU_ENFORCE(g.inner <= Audit::kMaxTerms / 2,
+                "matrix inner dimension exceeds ACTIVE3 check limit");
+  }
+  PrgState snapshot = *ctx->getState<PrgState>();
+  auto result = Kernel().proc(ctx, x, y);
+  g.z = unpack(result);
+  size_t count = g.z.size();
+  if (count) {
+    std::vector<Word> self(count), next(count);
+    snapshot.fillPrssPair(self.data(), next.data(), count,
+                          PrgState::GenPrssCtrl::Both);
+    g.rho.resize(count);
+    for (size_t i = 0; i < count; ++i) g.rho[i] = {self[i], next[i]};
+    audit->record(std::move(g));
+  }
+  return result;
 }
 
-Vec multiply(Ctx* ctx, const Vec& x, const Vec& y, size_t m = 0, size_t k = 0,
-             size_t n = 0) {
-  size_t count = k ? m * n : x.size();
-  SPU_ENFORCE(k ? (x.size() == m * k && y.size() == k * n)
-                : x.size() == y.size());
-  if (!count) return {};
-  Gate g{};
-  g.rows = m;
-  g.inner = k;
-  g.cols = n;
-  g.x = x;
-  g.y = y;
-  g.masks.resize(count);
-  g.lifted.resize(count);
-  std::vector<Wide> z(count), rho(count), next(count);
-  ctx->getState<PrgState>()->fillPrssPair(rho.data(), next.data(), count,
-                                          PrgState::GenPrssCtrl::Both);
-  // Compute and transmit the lift before any batch coefficient is known.
-  // Both high and low limbs are covered by independent PRSS masks.
-  auto compute = [&](int64_t begin, int64_t end) {
-    for (size_t i = begin; i < size_t(end); i++) {
-      // Each local product fits in 128 bits. Carry the overflow of
-      // their sum separately and add the two wide masks only once.
-      Wide::D low = 0, high = 0;
-      auto add = [&](Word l, Word r) {
-        Wide::D product = Wide::D(l) * r;
-        low += product;
-        high += low < product;
-      };
-      size_t row = k ? (i / n) * k : i;
-      size_t col = k ? i % n : i;
-      for (size_t h = 0; h < (k ? k : 1); h++) {
-        const Pair& a = x[row + h];
-        const Pair& b = y[col + h * n];
-        add(a[0], b[0]);
-        add(a[0], b[1]);
-        add(a[1], b[0]);
-      }
-      z[i] = Wide{Word(low), Word(low >> 64), Word(high), Word(high >> 64)} +
-             rho[i] - next[i];
-      g.masks[i] = {rho[i], next[i]};
-    }
-  };
-  if (count * std::max<size_t>(k, 1) > 32768) {
-    yacl::parallel_for(
-        0, count, std::max<size_t>(1, 4096 / std::max<size_t>(1, k)), compute);
-  } else
-    compute(0, count);
-  auto peer = ctx->getState<Communicator>()->rotate<Wide>(z, "active3.mul");
-  Vec out(count);
-  for (size_t i = 0; i < count; i++) {
-    g.lifted[i] = {z[i], peer[i]};
-    out[i] = {z[i].a, peer[i].a};
-  }
-  record(ctx, std::move(g));
-  return out;
+Vec multiply(Ctx* ctx, const Vec& x, const Vec& y) {
+  SPU_ENFORCE(x.size() == y.size());
+  if (x.empty()) return {};
+  Shape shape{static_cast<int64_t>(x.size())};
+  return unpack(
+      checkedProduct<aby3::MulAA>(ctx, pack(x, shape), pack(y, shape)));
 }
 
 Vec band(Ctx* ctx, const Vec& x, const Vec& y, size_t bits) {
@@ -175,7 +143,7 @@ Vec band(Ctx* ctx, const Vec& x, const Vec& y, size_t bits) {
     z[i][1] &= keep;
   }
   g.z = z;
-  record(ctx, std::move(g));
+  ctx->getState<Audit>()->record(std::move(g));
   return z;
 }
 
@@ -354,7 +322,7 @@ class Mul final : public BinaryKernel {
  public:
   static constexpr auto kBindName() { return "mul_aa"; }
   Array proc(Ctx* ctx, const Array& x, const Array& y) const override {
-    return pack(multiply(ctx, unpack(x), unpack(y)), x.shape());
+    return checkedProduct<aby3::MulAA>(ctx, x, y);
   }
 };
 class MatMul final : public MatmulKernel {
@@ -364,10 +332,21 @@ class MatMul final : public MatmulKernel {
     SPU_ENFORCE(x.shape().size() == 2 && y.shape().size() == 2 &&
                 x.shape()[1] == y.shape()[0]);
     Shape shape{x.shape()[0], y.shape()[1]};
-    if (!x.shape()[1]) return pack(Vec(shape.numel()), shape);
-    return pack(
-        multiply(ctx, unpack(x), unpack(y), shape[0], x.shape()[1], shape[1]),
-        shape);
+    if (!x.shape()[1] || !shape.numel()) return pack(Vec(shape.numel()), shape);
+    // A single projected matrix contributes 2*inner terms. For very
+    // long dot products, check partial products and add them locally.
+    constexpr int64_t block = Audit::kMaxTerms / 2;
+    int64_t k = x.shape()[1];
+    if (k <= block) return checkedProduct<aby3::MatMulAA>(ctx, x, y);
+    Array sum;
+    for (int64_t start = 0; start < k; start += block) {
+      int64_t end = std::min(k, start + block);
+      auto part = checkedProduct<aby3::MatMulAA>(
+          ctx, x.slice({0, start}, {shape[0], end}, {1, 1}),
+          y.slice({start, 0}, {end, shape[1]}, {1, 1}));
+      sum = start ? aby3::AddAA().proc(ctx, sum, part) : part;
+    }
+    return sum;
   }
 };
 class MulBit final : public BinaryKernel {
@@ -541,10 +520,10 @@ void Register(SPUContext* ctx,
   p->addState<Z2kState>(FM64);
   p->addState<Communicator>(link);
   p->addState<PrgState>(link);
-  p->addState<Audit>(link);
+  p->addState<Audit>(link, *ctx->getState<PrgState>());
   regPV2kKernels(p);
   regStandardShapeOps(ctx);
-  // Whitelist local share-linear kernels. No passive multiplication,
+  // Whitelist local share-linear kernels. No unchecked multiplication,
   // OT, private conversion, unchecked reveal, ORAM or permutation.
   p->regKernel<PublicShare, aby3::P2B, ConvertA, ConvertB, Msb, And, Mul,
                MatMul, MulBit, Truncate, aby3::CastTypeB, aby3::NegateA,

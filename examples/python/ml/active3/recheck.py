@@ -226,8 +226,11 @@ def check_aborts(folder):
     frames = {
         "matrix_wire": 3,
         "and_wire": 4,
-        "ring_off_diagonal": 81,
-        "binary_off_diagonal": 90,
+        "correction": 80,
+        "ring_off_diagonal": 82,
+        "first_path": 84,
+        "second_path": 84,
+        "binary_off_diagonal": 89,
     }
     for rank in range(3):
         expected = {(p, fault) for p in range(3) for fault in frames}
@@ -245,7 +248,9 @@ def check_aborts(folder):
             for field in ("control", "product_rejected", "read_blocked"):
                 check(rec[field] is True, f"failed {field} on rank {rank}")
         check(not expected, "missing fault record")
-    print(f"{folder.name}: all 12 single-sender faults rejected on all three ranks")
+    print(
+        f"{folder.name}: all {3 * len(frames)} single-sender faults rejected on all three ranks"
+    )
 
 
 def main():

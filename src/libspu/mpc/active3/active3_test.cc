@@ -21,32 +21,43 @@ std::vector<Word> read(const Shares& shares) {
   auto a = MakeIo(FM64, 3)->fromShares(shares);
   return {a.data<Word>(), a.data<Word>() + a.numel()};
 }
-TEST(Active3, LiftedArithmetic) {
-  // Independent base-2^16 convolution, with room for 16 summands.
+TEST(Active3, DeferredCorrection) {
+  // Independent base-2^32 multiply-and-add oracle with explicit carries.
   std::mt19937_64 rng(701);
-  auto sample = [&]() { return Wide{rng(), rng(), rng(), rng()}; };
-  auto split = [](Wide w) {
-    std::array<Word, 16> out{};
-    std::array<Word, 4> limbs{w.a, w.b, w.c, w.d};
-    for (size_t i = 0; i < 16; ++i)
-      out[i] = (limbs[i / 4] >> (16 * (i % 4))) & 65535;
-    return out;
-  };
-  for (size_t k = 0; k < 8192; ++k) {
-    auto x = sample(), y = sample();
-    auto a = split(x), b = split(y), sum = split(x + y), prod = split(x * y);
-    Word carry = 0, additive = 0;
-    for (size_t i = 0; i < 16; ++i) {
-      for (size_t j = 0; j <= i; ++j) carry += a[j] * b[i - j];
-      additive += a[i] + b[i];
-      EXPECT_EQ(carry & 65535, prod[i]);
-      EXPECT_EQ(additive & 65535, sum[i]);
-      carry >>= 16;
-      additive >>= 16;
+  for (size_t k : {0, 1, 3, 27, 64}) {
+    Gate g;
+    g.inner = k;
+    g.rows = g.cols = k ? 2 : 0;
+    g.x.resize(k ? 2 * k : 4);
+    g.y.resize(g.x.size());
+    g.rho.resize(4);
+    g.z.resize(4);
+    for (size_t trial = 0; trial < 100; ++trial) {
+      for (auto* v : {&g.x, &g.y, &g.rho})
+        for (auto& a : *v)
+          a = trial ? Pair{rng(), rng()} : Pair{~Word(0), ~Word(0)};
+      for (size_t i = 0; i < 4; ++i) {
+        Word lo = g.rho[i][0] - g.rho[i][1],
+             hi = 0 - Word(g.rho[i][0] < g.rho[i][1]);
+        auto add = [&](Word x, Word y) {
+          for (size_t a = 0; a < 2; ++a)
+            for (size_t b = 0; b < 2; ++b) {
+              Word w = Word(uint32_t(x >> (a * 32))) * uint32_t(y >> (b * 32));
+              Word inc = a + b == 2 ? 0 : w << ((a + b) * 32);
+              lo += inc;
+              hi += Word(lo < inc) + (a + b == 0 ? 0 : w >> ((2 - a - b) * 32));
+            }
+        };
+        for (size_t h = 0; h < (k ? k : 1); ++h) {
+          auto x = g.x[k ? (i / 2) * k + h : i], y = g.y[k ? 2 * h + i % 2 : i];
+          add(x[0], y[0]);
+          add(x[0], y[1]);
+          add(x[1], y[0]);
+        }
+        g.z[i][0] = lo;
+        ASSERT_EQ(g.correction(i), hi);
+      }
     }
-    EXPECT_TRUE(x + y - y == x);
-    EXPECT_TRUE(x * Wide{y.a} == x * y.a);
-    EXPECT_TRUE(Wide::mul64(x.a, y.a) == Wide{x.a} * Wide{y.a});
   }
 }
 
@@ -175,10 +186,7 @@ TEST(Active3, RejectCorruptWireAtEachProver) {
             // single top-bit error, without changing the proof generation code.
             if (l->NextRank() == p) {
               auto& g = s->gates.front();
-              if (op == 2)
-                g.z.back()[1] ^= Word(1) << 63;
-              else
-                g.lifted.back()[1].a ^= Word(1) << 63;
+              g.z.back()[1] ^= Word(1) << 63;
             }
             try {
               Finish(&ctx, {});
@@ -193,6 +201,52 @@ TEST(Active3, RejectCorruptWireAtEachProver) {
       EXPECT_EQ(reject, (std::vector<bool>{true, true, true}));
     }
 }
+TEST(Active3, ArithmeticBatchBoundary) {
+  // One oversized Hadamard gate splits into exactly one full five-level
+  // proof and one two-term proof. Neither requires re-sending the low wire.
+  constexpr size_t count = Audit::kMaxTerms / 2 + 1;
+  std::vector<Word> x(count);
+  std::mt19937_64 rng(984);
+  for (auto& v : x) v = rng();
+  auto shares = split(x, {count});
+  auto out =
+      utils::simulate(3, [&](const std::shared_ptr<yacl::link::Context>& l) {
+        SPUContext ctx(RuntimeConfig(ProtocolKind::ACTIVE3, FM64), l);
+        Register(&ctx, l);
+        Value a(shares[l->Rank()], DT_I64);
+        Begin(&ctx, {}, {a});
+        auto z = dynDispatch(&ctx, "mul_aa", a, a);
+        auto* s = ctx.getState<Audit>();
+        EXPECT_EQ(s->terms, 2u);
+        EXPECT_EQ(s->gates.size(), 1u);
+        Finish(&ctx, {z});
+        EXPECT_EQ(s->terms, 0u);
+        EXPECT_TRUE(s->gates.empty());
+        return z.data();
+      });
+  auto y = read(out);
+  for (size_t i = 0; i < count; ++i) ASSERT_EQ(y[i], x[i] * x[i]);
+}
+
+TEST(Active3, SplitLongDotProduct) {
+  constexpr int64_t k = Audit::kMaxTerms / 2 + 1;
+  std::vector<Word> data(k, ~Word{0});
+  data.back() = 7;
+  auto x = split(data, {1, k}), y = split(data, {k, 1});
+  auto out =
+      utils::simulate(3, [&](const std::shared_ptr<yacl::link::Context>& l) {
+        SPUContext ctx(RuntimeConfig(ProtocolKind::ACTIVE3, FM64), l);
+        Register(&ctx, l);
+        Value a(x[l->Rank()], DT_I64), b(y[l->Rank()], DT_I64);
+        Begin(&ctx, {}, {a, b});
+        auto z = dynDispatch(&ctx, "mmul_aa", a, b);
+        EXPECT_EQ(ctx.getState<Audit>()->terms, 2u);
+        Finish(&ctx, {z});
+        return z.data();
+      });
+  EXPECT_EQ(read(out), (std::vector<Word>{k - 1 + 49}));
+}
+
 TEST(Active3, PackedBoundaryAndNarrowBits) {
   // Force a partial final column, and exercise both the scalar and
   // packed first rounds on either side of the 8192-bit cutoff.
