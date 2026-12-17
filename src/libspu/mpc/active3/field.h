@@ -31,12 +31,13 @@ struct F {
 #if defined(__x86_64__)
   // Accumulate unreduced high, low and mixed limbs; reduce once per dot.
   __attribute__((target("pclmul,sse2"))) static F clmul(const F* x, const F* y,
-                                                        size_t n) {
+                                                        size_t n,
+                                                        size_t stride = 1) {
     __m128i lo = _mm_setzero_si128(), hi = lo, cross = lo;
     for (size_t i = 0; i < n; ++i) {
       __m128i l, r;
       std::memcpy(&l, &x[i].a, 16);
-      std::memcpy(&r, &y[i].a, 16);
+      std::memcpy(&r, &y[i * stride].a, 16);
       lo = _mm_xor_si128(lo, _mm_clmulepi64_si128(l, r, 0));
       hi = _mm_xor_si128(hi, _mm_clmulepi64_si128(l, r, 17));
       cross =
@@ -54,7 +55,25 @@ struct F {
     std::memcpy(&result.a, &lo, 16);
     return result;
   }
+
+  __attribute__((target("pclmul,sse2"))) static void foldClmul(
+      F* x, const F* r, size_t rows, size_t stride, size_t begin, size_t end) {
+    for (size_t j = begin; j < end; j++) x[j] = clmul(r, x + j, rows, stride);
+  }
 #endif
+  static void fold(F* x, const F* r, size_t rows, size_t stride, size_t begin,
+                   size_t end) {
+#if defined(__x86_64__)
+    if (__builtin_cpu_supports("pclmul"))
+      return foldClmul(x, r, rows, stride, begin, end);
+#endif
+    for (size_t j = begin; j < end; j++) {
+      F z{};
+      for (size_t i = 0; i < rows; i++)
+        z = z + portable(r[i], x[i * stride + j]);
+      x[j] = z;
+    }
+  }
 
   static F dot(const F* x, const F* y, size_t n) {
 #if defined(__x86_64__)

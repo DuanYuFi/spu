@@ -79,6 +79,19 @@ TEST(Active3, BinaryField) {
     ref = ref + z;
   }
   EXPECT_TRUE(F::dot(a.data(), b.data(), a.size()) == ref);
+  // Include the last (masked) level and an odd number of columns.
+  for (size_t rows = 1; rows <= 5; rows++) {
+    const size_t stride = 767;
+    auto work = b;
+    F::fold(work.data(), a.data(), rows, stride, 0, stride / 2);
+    F::fold(work.data(), a.data(), rows, stride, stride / 2, stride);
+    for (size_t j = 0; j < stride; ++j) {
+      F expected{};
+      for (size_t i = 0; i < rows; ++i)
+        expected = expected + F::portable(a[i], b[i * stride + j]);
+      ASSERT_TRUE(expected == work[j]) << rows << " rows, column " << j;
+    }
+  }
   EXPECT_TRUE(F{F::D(1) << 127} * F{2} == F{0x87});
 }
 

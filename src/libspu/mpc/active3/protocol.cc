@@ -226,6 +226,17 @@ Vec b2a(Ctx* ctx, const Vec& x, size_t b) {
   return z;
 }
 
+// Keep bits 0,2,4,... in order. Prefix levels only combine adjacent
+// pairs. Compressing all such positions avoids per-bit branches and loops.
+Word even(Word v) {
+  v &= 0x5555555555555555ULL;
+  v = (v | (v >> 1)) & 0x3333333333333333ULL;
+  v = (v | (v >> 2)) & 0x0f0f0f0f0f0f0f0fULL;
+  v = (v | (v >> 4)) & 0x00ff00ff00ff00ffULL;
+  v = (v | (v >> 8)) & 0x0000ffff0000ffffULL;
+  return (v | (v >> 16)) & 0xffffffffULL;
+}
+
 struct Adder {
   Vec majority, sum, prop, gen;
   Adder(Ctx* ctx, const Vec& x) {
@@ -275,21 +286,17 @@ struct Adder {
       for (size_t i = 0; i < g.size(); i++)
         for (int j = 0; j < 2; j++) {
           size_t w = i < n ? width : low;
-          for (size_t k = 0; k < w / 2; k++) {
-            Word hi = (p[i][j] >> (2 * k + 1)) & 1;
-            l[i][j] |= (hi | (hi << h)) << k;
-            r[i][j] |=
-                (((g[i][j] >> (2 * k)) & 1) | (((p[i][j] >> (2 * k)) & 1) << h))
-                << k;
-          }
+          const Word take = mask(w / 2);
+          const Word hi = even(p[i][j] >> 1) & take;
+          l[i][j] = hi | (hi << h);
+          r[i][j] = (even(g[i][j]) & take) | ((even(p[i][j]) & take) << h);
         }
       auto tmp = band(ctx, l, r, 2 * h);
       for (size_t i = 0; i < g.size(); i++)
         for (int j = 0; j < 2; j++) {
           size_t w = i < n ? width : low;
           Word ng = tmp[i][j] & mask(h), np = tmp[i][j] >> h;
-          for (size_t k = 0; k < w / 2; k++)
-            ng ^= ((g[i][j] >> (2 * k + 1)) & 1) << k;
+          ng ^= even(g[i][j] >> 1) & mask(w / 2);
           if (w & 1) {
             ng ^= ((g[i][j] >> (w - 1)) & 1) << (w / 2);
             np ^= ((p[i][j] >> (w - 1)) & 1) << (w / 2);

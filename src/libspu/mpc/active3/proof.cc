@@ -187,6 +187,8 @@ T dot(const T* x, const T* y, size_t n) {
 template <class T>
 void fold(std::vector<T>& x, const T* r, size_t q, size_t m) {
   yacl::parallel_for(0, m, 4096, [&](int64_t begin, int64_t end) {
+    if constexpr (std::is_same_v<T, F>)
+      return F::fold(x.data(), r, q, m, begin, end);
     for (size_t j = begin; j < size_t(end); j++) {
       T z{};
       for (size_t i = 0; i < q; i++) z = z + r[i] * x[i * m + j];
@@ -333,28 +335,36 @@ struct Packed {
   std::vector<F> matrix(const std::vector<F>& weights) const {
     std::vector<F> h(rows * rows);
     constexpr size_t tiles = rows / 4;
-    std::array<std::array<F::D, 256>, tiles * tiles> sums{};
-    for (size_t k = 0; k < values.size(); k++) {
-      const auto& c = values[k];
-      auto w = weights[rows + k].a;
-      for (size_t i = 0; i < tiles; i++) {
-        unsigned x = ((c[0] >> (4 * i)) & 15) << 4;
-        unsigned y = ((c[1] >> (4 * i)) & 15) << 4;
-        for (size_t j = 0; j < tiles; j++) {
-          auto& table = sums[i * tiles + j];
-          table[x | ((c[3] >> (4 * j)) & 15)] ^= w;
-          table[y | ((c[2] >> (4 * j)) & 15)] ^= w;
+    // A tile owns four rows, including its private 16-KiB table.
+    // No two workers update the same output or bucket.
+    auto fill = [&](int64_t begin, int64_t end) {
+      for (size_t row = begin; row < size_t(end); row++) {
+        std::array<std::array<F::D, 256>, tiles> sums{};
+        for (size_t k = 0; k < values.size(); k++) {
+          const auto& c = values[k];
+          auto w = weights[rows + k].a;
+          unsigned x = ((c[0] >> (4 * row)) & 15) << 4;
+          unsigned y = ((c[1] >> (4 * row)) & 15) << 4;
+          for (size_t j = 0; j < tiles; j++) {
+            sums[j][x | ((c[3] >> (4 * j)) & 15)] ^= w;
+            sums[j][y | ((c[2] >> (4 * j)) & 15)] ^= w;
+          }
+        }
+        for (size_t i = 4 * row; i < 4 * (row + 1); i++) {
+          for (size_t j = 0; j < rows; j++) {
+            auto& table = sums[j / 4];
+            F::D z = 0;
+            for (size_t v = 0; v < 256; v++)
+              if ((v & (16 << (i % 4))) && (v & (1 << (j % 4)))) z ^= table[v];
+            h[rows * i + j] = weights[i] * F{z};
+          }
         }
       }
-    }
-    for (size_t i = 0; i < rows; i++)
-      for (size_t j = 0; j < rows; j++) {
-        auto& table = sums[(i / 4) * tiles + j / 4];
-        F::D z = 0;
-        for (size_t p = 0; p < 256; p++)
-          if ((p & (16 << (i % 4))) && (p & (1 << (j % 4)))) z ^= table[p];
-        h[rows * i + j] = weights[i] * F{z};
-      }
+    };
+    if (values.size() >= 4096)
+      yacl::parallel_for(0, tiles, 1, fill);
+    else
+      fill(0, tiles);
     return h;
   }
 
