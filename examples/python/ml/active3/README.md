@@ -25,6 +25,7 @@ export PYTHONPATH="$stage/runtime"
 export YACL_NUM_THREADS=16 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 python spu/tests/active3_test.py -v
 cd examples/python/ml/active3
+python tls_test.py -v
 python prepare.py "$stage/data"
 primary=(secureml minionn lenet chameleon mlp tree forest rnn residual gcn)
 bash local.sh "$stage/data" "$stage/local" "${primary[@]}" --warmups 1 --reps 5
@@ -42,21 +43,33 @@ for both protocols. JAX builds references before sharing.
 
 ## Three independent hosts
 
-Copy only runtime/, worker.py, common.py, network.sh and the corresponding
-data/RANK directory to each host in a new directory. The private links must
-be authenticated by the deployment. Never send the client reference files or
+Copy only runtime/, worker.py, common.py, tls_channel.py, identity.sh,
+network.sh and the corresponding
+data/RANK directory to each host in a new directory. Use the pinned TLS transport below for private,
+authenticated links. Never send the client reference files or
 another rank's input directory. Use the same extension checksum and environment
 on all hosts. Start the three workers concurrently with different RANK values
 (0, 1, 2). PEERS is a comma-separated list of three private host:port values
 in rank order. SESSION must be a fresh common identifier. The example assumes
 each command runs in its staging directory.
 
+Run `bash identity.sh credentials "$RANK"` once on each host. Copy only
+the public .crt files using authenticated transfer (for example SSH with
+trusted host keys). Each credentials directory should contain all three
+certificates and its single local private key. The test identities
+expire after seven days. The two directed connections per pair use TLS 1.3
+with mutual authentication, pin exact certificates to ranks and bind the
+session ID. The transport expects a sequential graph and messages up to
+64 MiB. The same transport is used by both protocols. The plain BRPC
+alternative for trusted test environments needs `--plain-brpc` outside
+loopback. It does not authenticate a malicious peer.
+
 ```bash
 export PYTHONPATH="$PWD/runtime"
 export YACL_NUM_THREADS=16 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 primary=(secureml minionn lenet chameleon mlp tree forest rnn residual gcn)
 python -u worker.py "$RANK" "$PEERS" "$SESSION" "data/$RANK" "${primary[@]}" \
-    --warmups 1 --reps 5 >"$RANK.log" 2>&1
+    --tls credentials --warmups 1 --reps 5 >"$RANK.log" 2>&1
 ```
 
 Each log contains one party's output shares. Return the three logs securely
@@ -94,9 +107,28 @@ median per model. The report also includes the largest paired ratio and
 individual timings. Link stats are YACL payload bytes sent/received and
 actions sent/received, in that order. They exclude transport headers.
 
+For a more inclusive timing window, append `--fresh-runtime` to all
+worker commands. Each invocation then includes runtime construction,
+PRSS setup, loading the prepared input shares and serializing the output
+share. The client command remains the same.
+
 The client checks program hashes, all rank/iteration combinations, finite
 outputs, shapes, allclose to JAX with atol=rtol=0.02 and argmax for vector
 outputs, including warmups. The summary contains plaintext references and
 outputs for the synthetic test. Keep data and logs private for real inputs.
 ABY3 uses its default probabilistic truncation. ACTIVE3 uses exact signed
 floor. Both use FM64 with 18 fractional bits.
+
+## Original examples
+
+With the full package installed and the examples' Python dependencies,
+use the following from the repository root. Start the first command in
+a separate shell and stop the nodes when done. These unmodified examples
+use SPU's trusted loopback Python scheduler for functional checks. The
+scheduler accepts Python objects and must stay in a trusted environment.
+
+```bash
+python examples/python/utils/nodectl.py -c examples/python/conf/3pc_active3.json up
+python examples/python/ml/jax_svm/jax_svm.py -c examples/python/conf/3pc_active3.json --n_epochs 1
+python examples/python/ml/jax_kmeans/jax_kmeans.py -c examples/python/conf/3pc_active3.json
+```

@@ -1,0 +1,44 @@
+{
+    "id": "active3.loopback",
+    "nodes": {
+        "node:0": "127.0.0.1:61420",
+        "node:1": "127.0.0.1:61421",
+        "node:2": "127.0.0.1:61422",
+        "node:3": "127.0.0.1:61423",
+        "node:4": "127.0.0.1:61424"
+    },
+    "devices": {
+        "SPU": {
+            "kind": "SPU",
+            "config": {
+                "node_ids": [
+                    "node:0",
+                    "node:1",
+                    "node:2"
+                ],
+                "spu_internal_addrs": [
+                    "127.0.0.1:61430",
+                    "127.0.0.1:61431",
+                    "127.0.0.1:61432"
+                ],
+                "runtime_config": {
+                    "protocol": "ACTIVE3",
+                    "field": "FM64",
+                    "fxp_fraction_bits": 18
+                }
+            }
+        },
+        "P1": {
+            "kind": "PYU",
+            "config": {
+                "node_id": "node:3"
+            }
+        },
+        "P2": {
+            "kind": "PYU",
+            "config": {
+                "node_id": "node:4"
+            }
+        }
+    }
+}

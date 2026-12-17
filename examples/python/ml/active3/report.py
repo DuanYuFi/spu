@@ -38,6 +38,12 @@ def report(folder, data, cases, warmups, reps):
     sessions = {v["session"] for recs in records for v in recs.values()}
     if len(sessions) != 1:
         raise ValueError(sessions)
+    profiles = {
+        (v["timing"], v["transport"]) for recs in records for v in recs.values()
+    }
+    if len(profiles) != 1:
+        raise ValueError(profiles)
+    timing, transport = profiles.pop()
     results, measurements = [], []
     for name in cases:
         reference = np.load(data / f"{name}.npy", allow_pickle=False)
@@ -48,7 +54,10 @@ def report(folder, data, cases, warmups, reps):
             samples, errors, traffic = [], [], []
             for j in range(-warmups, reps):
                 msgs = [rec[name, proto, j] for rec in records]
-                assert all(msg["sha256"] == info["sha256"] for msg in msgs)
+                if not all(msg["sha256"] == info["sha256"] for msg in msgs):
+                    raise ValueError("unexpected executable")
+                if sum(m["stats"][0] - m["stats"][1] for m in msgs):
+                    raise ValueError("unbalanced YACL payload bytes")
                 out = io.reconstruct([decode(m["share"]) for m in msgs])
                 if out.shape != reference.shape or not np.isfinite(out).all():
                     raise ValueError((name, proto, j, out.shape, reference.shape))
@@ -98,6 +107,8 @@ def report(folder, data, cases, warmups, reps):
         )
     summary = {
         "session": sessions.pop(),
+        "timing": timing,
+        "transport": transport,
         "warmups": warmups,
         "reps": reps,
         "results": results,
