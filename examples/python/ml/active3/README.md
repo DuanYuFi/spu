@@ -238,3 +238,75 @@ current compiled MLP and proof schedule.
 python3 cluster.py "${args[@]}" --abort-test --logs results-abort
 python3 recheck.py results-lan --aborts results-abort
 ```
+
+### Independent ABY3 build
+
+The optional [upstream control](upstream/README.md) runs an additional
+ABY3-only comparison from the unmodified main commit. The two
+corresponding paired series can be collected on the original deployment
+using the 13-element models array above.
+
+```bash
+python3 cluster.py "${args[@]}" --logs results-repeat --warmups 2 --reps 21 --cases "${models[@]}"
+# Only in the trusted performance-test environment.
+python3 cluster.py "${args[@]}" --plain-brpc --logs results-brpc --cases "${models[@]}"
+```
+
+### Inference with learned parameters
+
+[trained.py](trained.py) fits the 13 models on the trusted CPU client using
+scikit-learn 1.6.1 and JAX. The split is stratified 80/20 with seed
+20261217. The five first held-out records in split order are fixed before
+training. Each has a separate secret-sharing invocation. The feature
+transforms and fitting are local. Each measured inference uses the same
+PPHLO as its synthetic counterpart, with the learned weights, private
+features and private intermediate activations.
+
+- SecureML, MiniONN, LeNet and Chameleon use digits images enlarged by
+  pixel replication and zero padding to 28 by 28. All use eight Adam epochs.
+- The six-step RNN reads rows 1 through 6 of digits 0–3. The residual MLP
+  reads row-pair means for digits 0–4. The GCN uses 16 patches and a grid
+  graph for digits 0–2. Training uses 40, 25 and 100 epochs respectively.
+- The tabular MLP, logistic regression and linear SVM use the breast
+  cancer dataset. The single tree and forest use wine features. The
+  standardizers use training data only. Wine features are rounded to
+  integers after multiplying the standardized value by 4096. Each integer
+  comparison `x <= b` is exported as `x < floor(b) + 0.5`. This preserves
+  the branch at equality after fixed-point encoding. Padded leaves
+  preserve the fitted class distribution at early terminations.
+- K-means fits eight centers on eight training-set principal components
+  of the digits data. Its decision is a cluster index.
+
+The aggregate accuracy or adjusted Rand index in each fit manifest is
+measured by the clear model over the whole holdout. Only the designated
+five samples per model are checked with MPC. These are public benchmark
+datasets. No application, diagnostic or generalization claim is implied.
+
+Prepare a fresh stage on the trusted compiler host with the same runtime
+as above. Use Bash and the example directory as the working directory.
+
+```bash
+learned=$(mktemp -d)
+cp -a "$stage/runtime" "$learned/"
+export PYTHONPATH="$learned/runtime"
+export JAX_PLATFORMS=cpu OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python trained.py "$learned/data"
+```
+
+Use the SSH runner with a new `--remote-dir` and `--stage` set to the
+absolute path of the learned stage. Copy just the 13 public
+`*.fit.json` manifests from the client to a local `fits` directory. Use
+the original 13-model paired series as results-lan. The checker verifies
+that all program hashes match it, checks every decision against the
+clear predictor including scalar thresholds and cluster IDs, and
+recomputes medians over 25 measured calls per model. It also rejects
+a ratio over five for any individual input's five-repeat medians.
+
+```bash
+inputs=()
+for m in "${models[@]}"; do
+    for i in 0 1 2 3 4; do inputs+=("${m}_heldout_$i"); done
+done
+python3 cluster.py "${args[@]}" --deploy --logs results-heldout --cases "${inputs[@]}"
+python3 check_trained.py results-heldout fits results-lan --csv learned.csv
+```

@@ -13,8 +13,8 @@ from suite import EXTRA, PRIMARY, build
 from spu import api, libspu
 
 
-def prepare(root, name):
-    fn, args = build(name)
+def prepare(root, name, *, example=None):
+    fn, args = build(name) if example is None else example
     flat = [np.asarray(x) for x in jax.tree_util.tree_leaves(args)]
     cpu = np.asarray(jax.jit(fn)(*args))
     hlo = jax.jit(fn, keep_unused=True).lower(*args).compiler_ir("hlo")
@@ -45,6 +45,7 @@ def prepare(root, name):
             path = root / str(rank) / f"{name}.{protocol}.json"
             path.write_text(json.dumps([encode(s[rank]) for s in shares]))
     print(info, flush=True)
+    return info
 
 
 if __name__ == "__main__":
