@@ -10,6 +10,7 @@ commands and transport assumptions, see README.md.
 
 import argparse
 import concurrent.futures
+import hashlib
 import ipaddress
 import json
 import re
@@ -205,6 +206,36 @@ class Cluster:
             raise
         (self.path / f"{i}.log").write_bytes(out)
 
+    def check_aborts(self):
+        from recheck import check_aborts
+
+        a = self.args
+        # Keep fault injection out of worker.py and off the normal run path.
+        script = self.client(f"cat {self.source}/abort_test.py")
+        (self.path / "abort_test.sha256").write_text(
+            hashlib.sha256(script).hexdigest() + "  abort_test.py\n"
+        )
+
+        def one(i):
+            cmd = shlex.join(
+                [
+                    "timeout",
+                    str(a.timeout),
+                    a.python,
+                    "-u",
+                    "-",
+                    str(i),
+                    self.peers,
+                    self.session,
+                ]
+            )
+            env = "PYTHONPATH=runtime YACL_NUM_THREADS=16 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1"
+            out = self.remote(i, env + " " + cmd, input=script)
+            (self.path / f"{i}.jsonl").write_bytes(out)
+
+        parallel(one)
+        check_aborts(self.path)
+
     def collect(self):
         # The report is always reconstructed on the trusted client.
         root = f"{self.stage}/runs/{self.session}"
@@ -241,6 +272,8 @@ class Cluster:
         if a.deploy:
             self.deploy()
         self.preflight()
+        if a.abort_test:
+            return self.check_aborts()
         try:
             if a.delay_ms:
                 parallel(self.start)
@@ -286,7 +319,14 @@ def main():
     p.add_argument("--reps", default=5, type=int)
     p.add_argument("--plain-brpc", action="store_true")
     p.add_argument("--fresh-runtime", action="store_true")
+    p.add_argument(
+        "--abort-test",
+        action="store_true",
+        help="run the separate 12-case MLP fault suite using TLS",
+    )
     args = p.parse_args()
+    if args.abort_test and (args.delay_ms or args.fresh_runtime or args.plain_brpc):
+        p.error("the fault test needs the unmodified TLS profile")
     if (
         len(set(args.hosts)) != 3
         or len(set(args.addresses)) != 3

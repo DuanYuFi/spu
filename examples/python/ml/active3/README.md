@@ -219,3 +219,22 @@ are retained, so use the export only with releasable benchmark cases.
 python3 recheck.py results-lan results-fresh --export evidence --csv results.csv
 python3 recheck.py evidence/results-lan evidence/results-fresh
 ```
+
+### Test aborts on three hosts
+
+Run the following against a deployment containing the synthetic MLP.
+The runner supplies a separate test program over SSH. No fault code is
+loaded by the timing worker. Each attempt opens a new authenticated link
+and runtime, completes a clean inference, and repeats with just one
+sender flipping one bit before TLS framing. The test rotates that sender
+across all ranks and targets a matrix wire, an AND wire, and off-diagonal
+entries in both proof types. An off-diagonal error preserves the trace
+and tests the random projections. A successful case must report a product
+failure and block the old result on all ranks. A disconnect or timeout
+fails the test. The frame indices deliberately bind this test to the
+current compiled MLP and proof schedule.
+
+```bash
+python3 cluster.py "${args[@]}" --abort-test --logs results-abort
+python3 recheck.py results-lan --aborts results-abort
+```

@@ -218,12 +218,45 @@ def recheck(folder, export=None):
     return rows
 
 
+def check_aborts(folder):
+    network = json.loads((folder / "network.json").read_text())
+    check(network["transport"] == "tls13" and not network["delay_ms"], "fault profile")
+    # 1-based frame numbers on the prover-to-predecessor stream. Fail if
+    # compiler or graph changes invalidate the MLP test's fault locations.
+    frames = {
+        "matrix_wire": 3,
+        "and_wire": 4,
+        "ring_off_diagonal": 81,
+        "binary_off_diagonal": 90,
+    }
+    for rank in range(3):
+        expected = {(p, fault) for p in range(3) for fault in frames}
+        for line in (folder / f"{rank}.jsonl").read_text().splitlines():
+            rec = json.loads(line)
+            p, fault = rec["prover"], rec["fault"]
+            check((p, fault) in expected, "duplicate or invalid fault")
+            expected.remove((p, fault))
+            check(
+                rec["session"] == network["session"]
+                and rec["rank"] == rank
+                and rec["frame"] == (frames[fault] if rank == p else None),
+                "wrong session, frame, or rank",
+            )
+            for field in ("control", "product_rejected", "read_blocked"):
+                check(rec[field] is True, f"failed {field} on rank {rank}")
+        check(not expected, "missing fault record")
+    print(f"{folder.name}: all 12 single-sender faults rejected on all three ranks")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("folders", nargs="+", type=Path)
     p.add_argument("--export", type=Path, help="new share-free results directory")
     p.add_argument("--csv", type=Path)
+    p.add_argument("--aborts", type=Path, help="also verify three-host fault logs")
     args = p.parse_args()
+    if args.aborts:
+        check_aborts(args.aborts)
     rows = []
     programs = {}
     for folder in args.folders:
