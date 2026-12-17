@@ -1,0 +1,32 @@
+load("//bazel:spu.bzl", "spu_cc_library", "spu_cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+spu_cc_library(
+    name = "active3",
+    srcs = ["protocol.cc", "proof.cc"],
+    hdrs = ["protocol.h", "proof.h", "wide.h"],
+    deps = [
+        "//libspu/mpc/aby3",
+        "//libspu/mpc/aby3:arithmetic",
+        "//libspu/mpc/aby3:boolean",
+        "//libspu/mpc/aby3:conversion",
+        "//libspu/mpc/aby3:value",
+        "//libspu/mpc/common:pv2k",
+        "//libspu/mpc/standard_shape:protocol",
+        "//libspu/mpc/utils:ring_ops",
+        "@yacl//yacl/crypto/hash:blake3",
+        "@yacl//yacl/crypto/rand",
+        "@yacl//yacl/crypto/tools:prg",
+    ],
+)
+
+spu_cc_test(
+    name = "active3_test",
+    srcs = ["active3_test.cc"],
+    deps = [
+        ":active3",
+        "//libspu/mpc/utils:simulate",
+        "//libspu/mpc/utils:ring_ops",
+    ],
+)

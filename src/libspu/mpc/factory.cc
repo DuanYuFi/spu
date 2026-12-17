@@ -19,6 +19,7 @@
 #include "libspu/core/prelude.h"
 #include "libspu/mpc/aby3/io.h"
 #include "libspu/mpc/aby3/protocol.h"
+#include "libspu/mpc/active3/protocol.h"
 #include "libspu/mpc/cheetah/io.h"
 #include "libspu/mpc/cheetah/protocol.h"
 #include "libspu/mpc/experimental/swift/io.h"
@@ -43,6 +44,9 @@ void Factory::RegisterProtocol(
     }
     case ProtocolKind::ABY3: {
       return regAby3Protocol(ctx, lctx);
+    }
+    case ProtocolKind::ACTIVE3: {
+      return active3::Register(ctx, lctx);
     }
     case ProtocolKind::CHEETAH: {
       return regCheetahProtocol(ctx, lctx);
@@ -70,6 +74,9 @@ std::unique_ptr<IoInterface> Factory::CreateIO(const RuntimeConfig& conf,
     }
     case ProtocolKind::ABY3: {
       return aby3::makeAby3Io(conf.field, npc);
+    }
+    case ProtocolKind::ACTIVE3: {
+      return active3::MakeIo(conf.field, npc);
     }
     case ProtocolKind::CHEETAH: {
       return cheetah::makeCheetahIo(conf.field, npc);

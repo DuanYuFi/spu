@@ -47,6 +47,7 @@ spu_cc_library(
     deps = [
         "//libspu:spu",
         "//libspu/mpc/aby3",
+        "//libspu/mpc/active3",
         "//libspu/mpc/cheetah",
         "//libspu/mpc/experimental/swift",
         "//libspu/mpc/ref2k",

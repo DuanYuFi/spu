@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <atomic>
 #include <cstddef>
 #include <cstring>
 #include <functional>
@@ -259,6 +260,11 @@ void BindLink(py::module& m) {
             return std::shared_ptr<Context>(self->Spawn());
           },
           NO_GIL, "spawn a sub-link, advanced skill")
+      .def("link_stats", [](const Context* self) {
+        auto s = self->GetStats();
+        return py::make_tuple(s->sent_bytes.load(), s->recv_bytes.load(),
+                              s->sent_actions.load(), s->recv_actions.load());
+      })
       .def(
           "barrier",
           [](const std::shared_ptr<Context>& self) -> void {
@@ -443,6 +449,9 @@ static PyBindShare ValueToPyBindShare(const spu::Value& value,
 class RuntimeWrapper {
   std::unique_ptr<spu::SPUContext> sctx_;
 
+  // Fail closed on a failed ACTIVE3 run, including stale output names.
+  std::atomic<bool> active3_blocked_{false};
+
   // the globals, could be used to cross session stuffs.
   spu::device::SymbolTable env_;
 
@@ -463,8 +472,13 @@ class RuntimeWrapper {
   }
 
   void Run(const spu::ExecutableProto& exec) {
+    const bool active = sctx_->config().protocol == ProtocolKind::ACTIVE3;
+    if (active) {
+      SPU_ENFORCE(!active3_blocked_.exchange(true), "ACTIVE3 busy or aborted");
+    }
     spu::device::pphlo::PPHloExecutor executor;
     spu::device::execute(&executor, sctx_.get(), exec, &env_);
+    if (active) active3_blocked_ = false;
   }
 
   void SetVar(const std::string& name, const PyBindShare& share) {
@@ -472,6 +486,7 @@ class RuntimeWrapper {
   }
 
   PyBindShare GetVar(const std::string& name) const {
+    SPU_ENFORCE(!active3_blocked_, "ACTIVE3 runtime aborted");
     return ValueToPyBindShare(env_.getVar(name), max_chunk_size_);
   }
 
@@ -687,6 +702,7 @@ void BindSPU(py::module& m) {
       .value("ABY3", ProtocolKind::ABY3)
       .value("CHEETAH", ProtocolKind::CHEETAH)
       .value("SECURENN", ProtocolKind::SECURENN)
+      .value("ACTIVE3", ProtocolKind::ACTIVE3)
       // .value("SWIFT", ProtocolKind::SWIFT)
       .export_values();
 

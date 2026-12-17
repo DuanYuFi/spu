@@ -126,6 +126,9 @@ enum ProtocolKind {
   // This is an experimental protocol! Don't use it.
   // (https://eprint.iacr.org/2020/592)
   SWIFT = 6,
+
+  // Three-party replicated sharing with deferred interactive product checks.
+  ACTIVE3 = 7,
 };
 
 //////////////////////////////////////////////////////////////////////////

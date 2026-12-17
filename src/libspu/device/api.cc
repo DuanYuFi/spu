@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include "libspu/device/api.h"
+#include "libspu/mpc/active3/protocol.h"
 
 #include <chrono>
 #include <filesystem>
@@ -278,6 +279,9 @@ void executeImpl(OpExecutor *executor, spu::SPUContext *sctx,
 
   const RuntimeConfig rt_config = sctx->config();
 
+  if (rt_config.protocol == ProtocolKind::ACTIVE3) {
+    mpc::active3::Begin(sctx, executable, inputs);
+  }
   if (rt_config.enable_runtime_snapshot) {
     const bool isRefHal = sctx->lctx() == nullptr;
     const size_t rank = isRefHal ? 0 : sctx->lctx()->Rank();
@@ -336,6 +340,10 @@ void executeImpl(OpExecutor *executor, spu::SPUContext *sctx,
     if (opts.do_parallel) {
       mlir_ctx.exitMultiThreadedExecution();
     }
+  }
+
+  if (rt_config.protocol == ProtocolKind::ACTIVE3) {
+    mpc::active3::Finish(sctx, outputs);
   }
 
   // sync output to environment.

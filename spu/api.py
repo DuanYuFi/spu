@@ -236,6 +236,8 @@ def parse_protocol_kind(v: str) -> libspu.ProtocolKind:
             return libspu.ProtocolKind.REF2K
         case "SEMI2K":
             return libspu.ProtocolKind.SEMI2K
+        case "ACTIVE3":
+            return libspu.ProtocolKind.ACTIVE3
         case "ABY3":
             return libspu.ProtocolKind.ABY3
         case "CHEETAH":

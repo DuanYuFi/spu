@@ -131,6 +131,9 @@ enum ProtocolKind {
   // WARNING: This protocol is experimental only.
   // (https://eprint.iacr.org/2020/592)
   SWIFT = 6;
+
+  // Three-party replicated sharing with deferred interactive product checks.
+  ACTIVE3 = 7;
 }
 
 message ValueMetaProto {

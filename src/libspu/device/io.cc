@@ -124,6 +124,14 @@ void IoClient::combineShares(absl::Span<Value const> values,
               "wrong number of shares, got={}, expect={}", values.size(),
               world_size_);
 
+  if (config_.protocol == ProtocolKind::ACTIVE3) {
+    for (const auto &v : values) {
+      SPU_ENFORCE(!v.isComplex() && v.dtype() == values.front().dtype() &&
+                      v.shape() == values.front().shape() &&
+                      v.storage_type() == values.front().storage_type(),
+                  "invalid ACTIVE3 output metadata");
+    }
+  }
   if (values.front().isComplex()) {
     Strides ds = out->strides;
     for (auto &s : ds) {

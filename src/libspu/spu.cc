@@ -266,6 +266,9 @@ std::string RuntimeConfig::DumpToString() const {
     case ProtocolKind::SECURENN:
       ss += "SECURENN";
       break;
+    case ProtocolKind::ACTIVE3:
+      ss += "ACTIVE3";
+      break;
     case ProtocolKind::SWIFT:
       ss += "SWIFT";
       break;
