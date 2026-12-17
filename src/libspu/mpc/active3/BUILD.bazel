@@ -5,7 +5,7 @@ package(default_visibility = ["//visibility:public"])
 spu_cc_library(
     name = "active3",
     srcs = ["protocol.cc", "proof.cc"],
-    hdrs = ["protocol.h", "proof.h", "wide.h"],
+    hdrs = ["field.h", "protocol.h", "proof.h", "wide.h"],
     deps = [
         "//libspu/mpc/aby3",
         "//libspu/mpc/aby3:arithmetic",

@@ -79,7 +79,7 @@ void record(Ctx* ctx, Gate g) {
   // expands only one column per 16 bits. Flush only at public boundaries.
   audit->bytes += (g.x.size() + g.y.size()) * sizeof(Pair);
   if (g.bits)
-    audit->bytes += g.z.size() * (32 + 12 * g.bits);
+    audit->bytes += g.z.size() * (32 + 20 * g.bits);
   else
     audit->bytes +=
         g.lifted.size() * 160 + (g.inner ? g.inner : g.x.size()) * 320;

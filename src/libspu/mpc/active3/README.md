@@ -1,7 +1,8 @@
 # ACTIVE3
 
 ACTIVE3 is an experimental three-server backend for deterministic, secret-in /
-secret-out PPHLO inference. It supports one static, actively corrupt server
+secret-out PPHLO computations. The examples cover inference and bounded
+training loops. It supports one static, actively corrupt server
 with abort, assuming private authenticated channels, fresh randomness, and a
 client that distributes consistent inputs and checks all three outputs for
 the same invocation. It is a research implementation. The following is a
@@ -27,8 +28,10 @@ types, shapes, public values and overlapping input components using BLAKE3.
 Only the two holders compare a secret component. Finish drains all proof
 queues and checks overlapping outputs before publishing to the symbol table.
 The Python wrapper blocks reads of results after a failed run, including stale
-names. The client checks types, shapes and matching replicated components
-at reconstruction. Each component has at least one honest holder. An honest
+names and result metadata. Before decoding an ACTIVE3 output the Python
+binding requires three byte-identical metadata records and checks the
+boundaries of every serialized chunk. The client then checks types,
+shapes and matching replicated components at reconstruction. Each component has at least one honest holder. An honest
 client must bind sender, program, invocation and output slot in its transport.
 The raw SPU share format has no anti-replay token.
 
@@ -36,9 +39,11 @@ Scope excludes adaptive corruption, side channels, denial of service,
 guaranteed output delivery, malicious client deserialization, untrusted
 executables and randomness-dependent public programs. Inputs, weights,
 graph and precision policy must be agreed before running. The training-data
-owner and output client are outside the server corruption set. Network
-isolation or authenticated transport is a deployment responsibility. Bare
-BRPC plus IP addresses alone does not supply that guarantee.
+owner and output client are outside the server corruption set. Use the
+example's certificate-pinned TLS 1.3 transport for remote execution.
+The raw BRPC mode assumes equivalent external protection. The trusted
+loopback Python scheduler in the original examples accepts Python objects
+and is unsuitable for an adversarial deployment.
 
 ## Product records
 
@@ -61,8 +66,8 @@ U's claim is z_i - rho_i - x_i y_i and V's is rho_(i+1). Their sum must
 equal the inner product of U's (x_i,y_i) with V's (y_(i+1),x_(i+1)).
 Weights multiply both U terms and both claim shares. A matrix uses
 independent left and right weights to project the equation to a scalar
-before concatenation. Each bit of a binary equation embeds in GF(2^64)
-with modulus X^64 + X^4 + X^3 + X + 1. No packed integer carry enters it.
+before concatenation. Each bit of a binary equation embeds in GF(2^128)
+with modulus X^128 + X^7 + X^2 + X + 1. No packed integer carry enters it.
 
 ## Interactive distributed check
 
@@ -124,18 +129,47 @@ initial projections on a block diagonal matrix of independent gates.
 Starting with a false low limb, at least 193 lost bits are needed to reach
 zero. With t = 2 + 2L projections at L levels, the tail is bounded by the
 probability of fewer than t heads in 193+t-1 fair tosses. In the binary
-field the initial weighted sum fails with probability at most 2/2^64 and
-each bilinear test adds at most 2/2^64 by the degree bound.
+field the initial weighted sum fails with probability at most 2/2^128 and
+each bilinear test adds at most 2/2^128 by the degree bound.
 
-Run python3 soundness.py to recompute. For <= 2^32 inner-product terms per
-check the bounds are below 2^-105 and 2^-59 respectively. Sum over checks
-and executions. For hidden masks assume secure private PRG streams.
-For public challenges the seed is revealed. We model fresh public AES-CTR
-expansions as random coefficients (ideal cipher heuristic, ignoring block
-collisions and advance key guesses). Ordinary hidden-seed PRG security
-alone does not imply this assumption. Digest checks assume collision
-resistance. These estimates do not establish 128-bit statistical security
-or a composable security certification.
+Run `python3 soundness.py` to recompute. With at most 2^32 inner-product
+terms per check the bounds are below 2^-105 and 2^-123 respectively. A
+Hadamard product or AND bit contributes two terms. A matrix m by k times
+k by n contributes 2k terms after projection. The code rejects larger
+proofs. The schedule estimates snapshot and projection memory, flushing
+at a public gate boundary after the estimate reaches 512 MiB. This is not
+a hard allocation cap. Apply a union bound across checks and executions.
+
+### Randomness assumptions
+
+These numerical bounds concern independent uniform coefficients. Actual
+challenges expand fresh public 128-bit seeds using AES-CTR. They are
+computational and incur an additional expansion assumption. One can
+model fresh AES expansions with an ideal cipher, accounting separately
+for repeated keys, advance queries and the PRP/PRF switching term. No
+numerical estimate for those terms is included in the exponents above.
+Digest checks assume collision resistance. Private masks require separate
+secure hidden-seed PRG streams. This is not a 128-bit statistical or
+composable security certification.
+
+For clarity, the check does not require a seed and its expansion to look
+jointly random. In the corrupt-prover case, stop at the instant the last
+honest verifier fixes its received share, just before its fresh coin. At
+that point the error matrix, both masks if present, and the trace test
+are fixed. The current projection's valuation loss (or zero in the field)
+is a test on that fixed state and expanded coefficients alone. The
+verifiers compute the same projection regardless of the prover's later
+actions. For a reduction based on a hidden-seed PRG test, the distinguisher
+can generate the prefix, test this single transition on its challenge
+string, and stop without continuing the public transcript. For the ring,
+weight the transition by the remaining geometric-tail bound given the
+new valuation, clipped at 256. That weight is efficiently computable
+and lies in [0,1]. Averaging over real prefixes and telescoping the
+potential over rounds gives one distinguishing term per expansion.
+Replacing entire transcripts after publishing their seeds would be
+invalid. This argument concerns soundness with a corrupt prover. In
+the corrupt-verifier case privacy relies on hidden masks even if the
+public contributions are biased.
 
 ## Mixed circuits
 
@@ -165,3 +199,8 @@ precision and ranges that avoid unintended fixed-point overflow.
   motivate the binary path. Here the check uses a characteristic-two field
   with the same recursive bilinear compression as the arithmetic path.
   No Fiat-Shamir heuristic or preprocessing dealer is used for proofs.
+- [Exact fixed-point multiplication for replicated 3PC, ePrint 2026/822](https://opencryptology.org/2026/822).
+  This is a related quotient-correction approach. ACTIVE3 uses the two
+  prefix carry counts above on an FM64 input and does not implement a
+  general cross-ring signed extension. Exact truncation is relative to
+  the wrapped FM64 product. It cannot recover discarded product overflow.

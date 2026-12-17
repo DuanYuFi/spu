@@ -35,6 +35,27 @@ class Active3Test(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "replica mismatch"):
                 self.io.reconstruct(shares)
 
+    def test_check_before_decode(self):
+        x = np.arange(10, dtype=np.int32)
+        self.config.share_max_chunk_size = 32
+        io = api.Io(3, self.config)
+        shares = io.make_shares(x, self.secret)
+        self.assertGreater(len(shares[0].share_chunks), 1)
+        np.testing.assert_array_equal(io.reconstruct(shares), x)
+        initial = shares[0].meta
+        shares[0].meta = b""
+        with self.assertRaisesRegex(RuntimeError, "output metadata"):
+            io.reconstruct(shares)
+        shares[0].meta = initial
+        chunk = libspu.ValueChunk()
+        chunks = shares[0].share_chunks
+        chunk.ParseFromString(chunks[-1])
+        chunk.content = bytes(chunk.content) + b"extra"
+        chunks[-1] = chunk.SerializeToString()
+        shares[0].share_chunks = chunks
+        with self.assertRaisesRegex(RuntimeError, "invalid ACTIVE3 share chunk"):
+            io.reconstruct(shares)
+
     def test_abort_and_stale_output(self):
         def forward(x, w):
             return jnp.maximum(x @ w, 0.0)
@@ -75,6 +96,8 @@ class Active3Test(unittest.TestCase):
                     rt.run(exe)
                 with self.assertRaisesRegex(RuntimeError, "runtime aborted"):
                     rt.get_var("out")
+                with self.assertRaisesRegex(RuntimeError, "runtime aborted"):
+                    rt.get_var_meta("out")
                 with self.assertRaisesRegex(RuntimeError, "busy or aborted"):
                     rt.run(exe)
                 return out

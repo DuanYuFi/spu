@@ -41,11 +41,31 @@ MLP, and two graph convolutions with global pooling. Optional cases
 The included script compiles each function once into one PPHLO program
 for both protocols. JAX builds references before sharing.
 
+### Build environment used for the experiments
+
+The test hosts use Linux x86-64. We built with Bazel 7.7.1, GCC 13.3,
+an installed CMake, and Python 3.11. The full package also builds
+`//spu:libpsi`. For a checkout affected by registry drift, the optional
+helper downloads the locked ippcp 2021.8.bcr.2 metadata and patches
+from a pinned upstream registry revision. It verifies the lockfile and
+patch digests before populating a user-specified Bazel repository cache.
+The per-file flag below allows a GCC warning in the upstream MLIR code.
+
+```bash
+cache=$(mktemp -d)
+python3 examples/python/ml/active3/registry_cache.py "$cache"
+opts=(-c opt --lockfile_mode=off --repository_cache="$cache"
+      --extra_toolchains=@@rules_foreign_cc~//toolchains:preinstalled_cmake_toolchain
+      --per_file_copt=libspu/dialect/pphlo/IR/type_inference.cc@-Wno-error=maybe-uninitialized)
+bazel build "${opts[@]}" //spu:libspu //spu:libpsi
+(cd src && bazel test "${opts[@]}" //libspu/mpc/active3:active3_test)
+```
+
 ## Three independent hosts
 
 Copy only runtime/, worker.py, common.py, tls_channel.py, identity.sh,
-network.sh and the corresponding
-data/RANK directory to each host in a new directory. Use the pinned TLS transport below for private,
+network.sh and the corresponding data/RANK directory to each host in a
+new directory. Use the pinned TLS transport below for private,
 authenticated links. Never send the client reference files or
 another rank's input directory. Use the same extension checksum and environment
 on all hosts. Start the three workers concurrently with different RANK values
@@ -131,4 +151,71 @@ scheduler accepts Python objects and must stay in a trusted environment.
 python examples/python/utils/nodectl.py -c examples/python/conf/3pc_active3.json up
 python examples/python/ml/jax_svm/jax_svm.py -c examples/python/conf/3pc_active3.json --n_epochs 1
 python examples/python/ml/jax_kmeans/jax_kmeans.py -c examples/python/conf/3pc_active3.json
+```
+
+## SSH runner
+
+Run [cluster.py](cluster.py) on a trusted workstation with SSH access to
+the three workers. It uses Python's standard library. Verify SSH host keys
+before running. The compiler and reconstruction client can be a separate
+Linux machine selected by `--client` or the local Linux host. The workers
+need Bash, GNU tar, GNU coreutils, OpenSSL, Python 3.11, NumPy and cachetools.
+Only the trusted client needs JAX. The source directory and stage are
+absolute paths on that client. Both extensions and Python files must
+come from the same revision.
+
+```bash
+args=(--client "$CLIENT" --stage "$STAGE" --source "$SOURCE"
+      --client-python "$CLIENT_PYTHON" --hosts "$H0" "$H1" "$H2"
+      --key "$SSH_KEY" --addresses "$IP0" "$IP1" "$IP2"
+      --remote-dir "$NEW_DIR" --python "$WORKER_PYTHON" --port 32517)
+models=(secureml minionn lenet chameleon mlp tree forest rnn residual gcn lr svm kmeans)
+python3 cluster.py "${args[@]}" --deploy --logs results-lan --cases "${models[@]}"
+python3 cluster.py "${args[@]}" --fresh-runtime --logs results-fresh --cases "${models[@]}"
+# Only on dedicated machines with traffic control permission.
+python3 cluster.py "${args[@]}" --delay-ms 10 --rate 1gbit --logs results-wan --cases "${models[@]}"
+```
+
+Use `--deploy` exactly once for a fresh leaf directory whose parent exists
+on all three hosts. Each rank receives its own subdirectory of secret
+shares. The runner exchanges public certificates through SSH. Reuse the
+same staging directory for the other profiles with new log directories.
+With no delay the runner leaves the network configuration alone. With
+delay enabled it runs the traffic control script and attempts restoration
+in a finally block. After an interrupted SSH connection, verify each
+worker's qdisc manually. A successful invocation checks the trusted
+runtime and script manifest on each worker, tests the results against
+JAX and returns a nonzero status if any median ratio exceeds five.
+The trusted workstation and client store private logs. Remove the test
+directories, temporary keys and logs after the experiment.
+
+### Additional training cases
+
+The optional `train_svm` and `train_kmeans` cases import the example
+functions directly. Generate their inputs with the full SPU package and
+the repository on PYTHONPATH. These are separate from the 13 inference
+models and are excluded from the default list in prepare.py.
+
+```bash
+python prepare.py "$STAGE/data" train_svm train_kmeans
+python3 cluster.py "${args[@]}" --deploy --logs results-train --cases train_svm train_kmeans
+```
+
+Use a fresh remote directory for a changed dataset. SVM processes one epoch
+over 455 training rows and predicts all 114 held-out labels. The K-means
+example uses 60 points, two public initial indices and ten iterations.
+The output concatenates four center coordinates and the 60 labels.
+
+### Check an experiment independently
+
+`recheck.py` needs only Python 3.11. It matches every observation in
+the rank logs to the summary and recomputes the slowest rank, median,
+paired ratios, traffic balance, numerical errors and output decisions.
+It returns a nonzero status on a failed median threshold. It can also
+export timing records without shares. Plaintext references and outputs
+are retained, so use the export only with releasable benchmark cases.
+
+```bash
+python3 recheck.py results-lan results-fresh --export evidence --csv results.csv
+python3 recheck.py evidence/results-lan evidence/results-fresh
 ```

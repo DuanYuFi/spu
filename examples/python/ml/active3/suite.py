@@ -134,4 +134,39 @@ def build(name):
             rand(1, 8),
             rand(8, 8),
         )
+    if name == "train_svm":
+        # One full epoch of the repository example on its original split.
+        from examples.python.ml.jax_svm.jax_svm import LinearSVM, predict
+        from examples.python.utils.dataset_utils import breast_cancer
+
+        x, y = breast_cancer(train=True)
+        test_x, _ = breast_cancer(train=False)
+
+        def train(x, y, test_x):
+            w, b = LinearSVM(n_epochs=1).fit(x, jnp.where(y <= 0, -1, 1))
+            return predict(test_x, w, b)
+
+        return train, (
+            x.astype(np.float32),
+            y.astype(np.int32),
+            test_x.astype(np.float32),
+        )
+    if name == "train_kmeans":
+        # Same points, public initial indices and iteration count as jax_kmeans.
+        from examples.python.ml.jax_kmeans.jax_kmeans import kmeans
+
+        def points(seed):
+            return (np.random.RandomState(seed).normal(size=(30, 2)) * 5).astype(
+                np.float32
+            )
+
+        initial = (
+            np.random.RandomState(0xCAFEBABE).randint(60, size=(2,)).astype(np.int32)
+        )
+
+        def cluster(x, y):
+            centers, labels = kmeans(x, y, 2, jnp.asarray(initial), 10)
+            return jnp.concatenate([centers.reshape(-1), labels])
+
+        return cluster, (points(0xDEADBEEF), points(0xC0FFEE))
     raise ValueError(name)

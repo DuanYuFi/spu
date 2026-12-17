@@ -68,21 +68,38 @@ class Tests(unittest.TestCase):
             output_names=["z"],
             code=api.compile(src, libspu.CompilerOptions()),
         )
-        for prover in (None, 0, 1, 2):
-            with self.subTest(prover=prover):
-                self._wire_case(prover, cfg, sx, sy, exe, x * y)
+        self._wire_case(None, None, cfg, sx, sy, exe, x * y)
+        for prover in range(3):
+            for fault in ("wire", "proof", "challenge"):
+                with self.subTest(prover=prover, fault=fault):
+                    self._wire_case(prover, fault, cfg, sx, sy, exe, x * y)
 
-    def _wire_case(self, prover, cfg, sx, sy, exe, expected):
+    def _wire_case(self, prover, fault, cfg, sx, sy, exe, expected):
         d = description()
         changed = []
         original = tls_channel.Channel.SendAsync
 
+        # One round for 30 cross terms. The proof contains a 5x5
+        # matrix (4 rows and a mask) and an eight-element mask vector.
+        wire = expected.size * 32
+        sizes = {"wire": wire, "proof": (25 + 8) * 32, "challenge": 32}
+        seen_wire = False
+
         def send(channel, key, buf):
-            if channel.src == prover and len(buf) == expected.size * 32 and not changed:
-                bad = bytearray(buf)
-                bad[7] ^= 128
-                buf = bytes(bad)
-                changed.append(channel.dst)
+            nonlocal seen_wire
+            if channel.src == prover and not changed:
+                seen_wire |= len(buf) == wire
+                if (
+                    seen_wire
+                    and channel.dst == (prover - 1) % 3
+                    and len(buf) == sizes[fault]
+                ):
+                    bad = bytearray(buf)
+                    # Alter the low limb's top bit. For a challenge this
+                    # equivocates on one contribution to an honest proof.
+                    bad[7] ^= 128
+                    buf = bytes(bad)
+                    changed.append(channel.dst)
             original(channel, key, buf)
 
         def run(i):
@@ -94,12 +111,24 @@ class Tests(unittest.TestCase):
                 if prover is None:
                     rt.run(exe)
                     return rt.get_var("z")
-                with self.assertRaisesRegex(RuntimeError, "product check failed"):
-                    rt.run(exe)
+                if fault == "challenge":
+                    # A peer can also observe its honest partner closing
+                    # the stream on the challenge mismatch.
+                    with self.assertRaises((RuntimeError, OSError, EOFError)) as error:
+                        rt.run(exe)
+                else:
+                    with self.assertRaisesRegex(
+                        RuntimeError, "product check failed"
+                    ) as error:
+                        rt.run(exe)
                 with self.assertRaisesRegex(RuntimeError, "runtime aborted"):
                     rt.get_var("z")
+                return str(error.exception)
             finally:
-                link.stop_link()
+                if fault == "challenge":
+                    link.abort_link()
+                else:
+                    link.stop_link()
 
         with (
             patch.object(tls_channel.Channel, "SendAsync", send),
@@ -110,6 +139,8 @@ class Tests(unittest.TestCase):
             np.testing.assert_array_equal(api.Io(3, cfg).reconstruct(out), expected)
         else:
             self.assertEqual(changed, [(prover - 1) % 3])
+            if fault == "challenge":
+                self.assertIn("challenge mismatch", out[(prover - 1) % 3])
 
 
 if __name__ == "__main__":

@@ -419,7 +419,8 @@ struct PyBindShare {
   std::vector<py::bytes> share_chunks;
 };
 
-static spu::Value ValueFromPyBindShare(const PyBindShare& py_share) {
+static spu::Value ValueFromPyBindShare(const PyBindShare& py_share,
+                                        bool strict = false) {
   spu::ValueProto value;
   pb::ValueMetaProto meta;
   SPU_ENFORCE(meta.ParseFromString(py_share.meta));
@@ -427,6 +428,16 @@ static spu::Value ValueFromPyBindShare(const PyBindShare& py_share) {
   for (const auto& s : py_share.share_chunks) {
     pb::ValueChunkProto chunk;
     SPU_ENFORCE(chunk.ParseFromString(s));
+    if (strict) {
+      const auto offset = chunk.chunk_offset();
+      const auto total = chunk.total_bytes();
+      SPU_ENFORCE((value.chunks.empty() ||
+                   value.chunks.front().total_bytes() == total) &&
+                      offset <= total &&
+                      chunk.content().size() <= total - offset &&
+                      !chunk.content().empty(),
+                  "invalid ACTIVE3 share chunk");
+    }
     value.chunks.emplace_back(std::move(chunk));
   }
   return Value::fromProto(value);
@@ -482,7 +493,8 @@ class RuntimeWrapper {
   }
 
   void SetVar(const std::string& name, const PyBindShare& share) {
-    env_.setVar(name, ValueFromPyBindShare(share));
+    const bool active = sctx_->config().protocol == ProtocolKind::ACTIVE3;
+    env_.setVar(name, ValueFromPyBindShare(share, active));
   }
 
   PyBindShare GetVar(const std::string& name) const {
@@ -491,10 +503,12 @@ class RuntimeWrapper {
   }
 
   size_t GetVarChunksCount(const std::string& name) {
+    SPU_ENFORCE(!active3_blocked_, "ACTIVE3 runtime aborted");
     return env_.getVar(name).chunksCount(max_chunk_size_);
   }
 
   pb::ValueMetaProto GetVarMeta(const std::string& name) const {
+    SPU_ENFORCE(!active3_blocked_, "ACTIVE3 runtime aborted");
     return env_.getVar(name).toMetaProto();
   }
 
@@ -572,9 +586,11 @@ class IoWrapper {
  private:
   std::unique_ptr<spu::device::IoClient> ptr_;
   size_t max_chunk_size_;
+  bool active3_;
 
  public:
-  IoWrapper(size_t world_size, const spu::RuntimeConfig& config) {
+  IoWrapper(size_t world_size, const spu::RuntimeConfig& config)
+      : active3_(config.protocol == ProtocolKind::ACTIVE3) {
     ptr_ = std::make_unique<spu::device::IoClient>(world_size, config);
     max_chunk_size_ = config.share_max_chunk_size;
     if (max_chunk_size_ == 0) {
@@ -627,9 +643,16 @@ class IoWrapper {
   py::array Reconstruct(const std::vector<PyBindShare>& vals) {
     std::vector<spu::Value> shares;
     SPU_ENFORCE(!vals.empty());
+    if (active3_) {
+      // Require the canonical metadata of the two honest senders before
+      // allocating an array or interpreting a server-supplied storage type.
+      SPU_ENFORCE(vals.size() == 3 && vals[0].meta.equal(vals[1].meta) &&
+                      vals[1].meta.equal(vals[2].meta),
+                  "invalid ACTIVE3 output metadata");
+    }
     shares.reserve(vals.size());
     for (const auto& val : vals) {
-      shares.emplace_back(ValueFromPyBindShare(val));
+      shares.emplace_back(ValueFromPyBindShare(val, active3_));
     }
     // sanity
     for (size_t idx = 1; idx < shares.size(); ++idx) {

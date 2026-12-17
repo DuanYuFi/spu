@@ -5,12 +5,12 @@
 #include <algorithm>
 #include <cstring>
 #include <type_traits>
-#if defined(__x86_64__)
-#include <wmmintrin.h>
-#endif
+
 #include "yacl/crypto/rand/rand.h"
 #include "yacl/crypto/tools/prg.h"
 #include "yacl/utils/parallel.h"
+
+#include "libspu/mpc/active3/field.h"
 
 namespace spu::mpc::active3 {
 namespace {
@@ -18,35 +18,6 @@ using Seed = uint128_t;
 using Seeds = std::array<Seed, 3>;
 enum Role { P = 0, U = 1, V = 2 };
 using Link = yacl::link::Context;
-
-// GF(2^64), x^64+x^4+x^3+x+1. The online AND equation embeds
-// bit-for-bit, including the XOR of the two zero masks.
-struct F {
-  Word a = 0;
-  friend F operator+(F x, F y) { return {x.a ^ y.a}; }
-  friend F operator-(F x, F y) { return x + y; }
-  friend bool operator==(F x, F y) { return x.a == y.a; }
-#if defined(__x86_64__)
-  __attribute__((target("pclmul,sse2"))) friend F operator*(F x, F y) {
-    auto p =
-        _mm_clmulepi64_si128(_mm_cvtsi64_si128(x.a), _mm_cvtsi64_si128(y.a), 0);
-    auto k = _mm_cvtsi64_si128(27);
-    auto t = _mm_clmulepi64_si128(p, k, 1);
-    auto u = _mm_clmulepi64_si128(t, k, 1);
-    return {Word(_mm_cvtsi128_si64(_mm_xor_si128(p, _mm_xor_si128(t, u))))};
-  }
-#else
-  friend F operator*(F x, F y) {
-    Word z = 0;
-    for (int i = 0; i < 64; i++) {
-      z ^= (0 - (y.a & 1)) & x.a;
-      x.a = (x.a << 1) ^ ((0 - (x.a >> 63)) & 27);
-      y.a >>= 1;
-    }
-    return {z};
-  }
-#endif
-};
 
 template <class T>
 void send(Link& l, size_t dst, const std::vector<T>& a) {
@@ -90,6 +61,7 @@ Triple<Wide> arithmetic(const std::vector<Gate>& gates, const Seeds& seeds) {
       count += g.inner ? g.rows + g.cols : g.x.size();
       terms += 2 * (g.inner ? g.inner : g.x.size());
     }
+  SPU_ENFORCE(terms <= (uint64_t(1) << 32), "arithmetic audit too large");
   Triple<Wide> ret;
   auto build = [&](int64_t begin, int64_t end) {
     for (int r = begin; r < end; r++) {
@@ -178,7 +150,7 @@ Triple<F> binary(const std::vector<Gate>& gates, const Seeds& seeds) {
     const size_t u = r == U ? 1 : 0, v = r == V ? 0 : 1;
     if (left) a.x.reserve(2 * bits + 4);
     if (right) a.y.reserve(2 * bits + 4);
-    auto weights = yacl::crypto::PrgAesCtr<Word>(seeds[r], bits);
+    auto weights = yacl::crypto::PrgAesCtr<F::D>(seeds[r], bits);
     size_t t = 0;
     for (auto& g : gates)
       if (g.bits) {
@@ -187,16 +159,16 @@ Triple<F> binary(const std::vector<Gate>& gates, const Seeds& seeds) {
               left ? (g.z[j][u] ^ g.rho[j][u] ^ (g.x[j][u] & g.y[j][u])) : 0;
           if (right) z ^= g.rho[j][v];
           for (size_t k = 0; k < g.bits; k++) {
-            Word w = weights[t++];
+            auto w = weights[t++];
             if (left) {
-              a.x.push_back({w & (0 - ((g.x[j][u] >> k) & 1))});
-              a.x.push_back({w & (0 - ((g.y[j][u] >> k) & 1))});
+              a.x.push_back({w & (F::D(0) - ((g.x[j][u] >> k) & 1))});
+              a.x.push_back({w & (F::D(0) - ((g.y[j][u] >> k) & 1))});
             }
             if (right) {
               a.y.push_back({(g.y[j][v] >> k) & 1});
               a.y.push_back({(g.x[j][v] >> k) & 1});
             }
-            a.claim.a ^= w & (0 - ((z >> k) & 1));
+            a.claim.a ^= w & (F::D(0) - ((z >> k) & 1));
           }
         }
       }
@@ -206,6 +178,7 @@ Triple<F> binary(const std::vector<Gate>& gates, const Seeds& seeds) {
 
 template <class T>
 T dot(const T* x, const T* y, size_t n) {
+  if constexpr (std::is_same_v<T, F>) return F::dot(x, y, n);
   T z{};
   for (size_t i = 0; i < n; i++) z = z + x[i] * y[i];
   return z;
@@ -360,10 +333,10 @@ struct Packed {
   std::vector<F> matrix(const std::vector<F>& weights) const {
     std::vector<F> h(rows * rows);
     constexpr size_t tiles = rows / 4;
-    std::array<std::array<Word, 256>, tiles * tiles> sums{};
+    std::array<std::array<F::D, 256>, tiles * tiles> sums{};
     for (size_t k = 0; k < values.size(); k++) {
       const auto& c = values[k];
-      Word w = weights[rows + k].a;
+      auto w = weights[rows + k].a;
       for (size_t i = 0; i < tiles; i++) {
         unsigned x = ((c[0] >> (4 * i)) & 15) << 4;
         unsigned y = ((c[1] >> (4 * i)) & 15) << 4;
@@ -377,7 +350,7 @@ struct Packed {
     for (size_t i = 0; i < rows; i++)
       for (size_t j = 0; j < rows; j++) {
         auto& table = sums[(i / 4) * tiles + j / 4];
-        Word z = 0;
+        F::D z = 0;
         for (size_t p = 0; p < 256; p++)
           if ((p & (16 << (i % 4))) && (p & (1 << (j % 4)))) z ^= table[p];
         h[rows * i + j] = weights[i] * F{z};
@@ -435,6 +408,7 @@ bool verifyBinary(Link& l, const std::vector<Gate>& gates) {
   auto seed = coins(l);
   size_t bits = 0;
   for (auto& g : gates) bits += g.bits * g.x.size();
+  SPU_ENFORCE(bits <= (uint64_t(1) << 31), "binary audit too large");
   if (bits < 8192) return verify(l, binary(gates, seed), seed);
 
   Packed packed(gates, bits);
@@ -453,21 +427,27 @@ bool verifyBinary(Link& l, const std::vector<Gate>& gates) {
   Triple<F> a;
   std::array<std::vector<F>, 3> residual;
   std::array<std::vector<Seed>, 3> history;
-  for (int i = 0; i < 3; i++) {
-    history[i].push_back(seed[i]);
-    auto r = yacl::crypto::PrgAesCtr<F>(next[i], 2 * q);
-    packed.reduce(a[i], i, weights[i], r);
-    if (i == P) continue;
-    auto& proof = i == U ? u : v;
-    F err = a[i].claim;
-    F z{};
-    for (size_t j = 0; j < q; j++) {
-      err = err - proof[j * q + j];
-      z = z + r[j] * dot(proof.data() + j * q, r.data() + q, q);
+  auto reduce = [&](int64_t begin, int64_t end) {
+    for (int i = begin; i < end; i++) {
+      history[i].push_back(seed[i]);
+      auto r = yacl::crypto::PrgAesCtr<F>(next[i], 2 * q);
+      packed.reduce(a[i], i, weights[i], r);
+      if (i == P) continue;
+      auto& proof = i == U ? u : v;
+      F err = a[i].claim;
+      F z{};
+      for (size_t j = 0; j < q; j++) {
+        err = err - proof[j * q + j];
+        z = z + r[j] * dot(proof.data() + j * q, r.data() + q, q);
+      }
+      residual[i].push_back(err);
+      a[i].claim = z;
     }
-    residual[i].push_back(err);
-    a[i].claim = z;
-  }
+  };
+  if (packed.values.size() >= 4096)
+    yacl::parallel_for(0, 3, 1, reduce);
+  else
+    reduce(0, 3);
   return verify(l, std::move(a), next, std::move(residual), std::move(history));
 }
 

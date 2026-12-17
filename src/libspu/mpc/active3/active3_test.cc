@@ -4,6 +4,7 @@
 
 #include "gtest/gtest.h"
 
+#include "libspu/mpc/active3/field.h"
 #include "libspu/mpc/active3/proof.h"
 #include "libspu/mpc/utils/ring_ops.h"
 #include "libspu/mpc/utils/simulate.h"
@@ -20,6 +21,67 @@ std::vector<Word> read(const Shares& shares) {
   auto a = MakeIo(FM64, 3)->fromShares(shares);
   return {a.data<Word>(), a.data<Word>() + a.numel()};
 }
+TEST(Active3, LiftedArithmetic) {
+  // Independent base-2^16 convolution, with room for 16 summands.
+  std::mt19937_64 rng(701);
+  auto sample = [&]() { return Wide{rng(), rng(), rng(), rng()}; };
+  auto split = [](Wide w) {
+    std::array<Word, 16> out{};
+    std::array<Word, 4> limbs{w.a, w.b, w.c, w.d};
+    for (size_t i = 0; i < 16; ++i)
+      out[i] = (limbs[i / 4] >> (16 * (i % 4))) & 65535;
+    return out;
+  };
+  for (size_t k = 0; k < 8192; ++k) {
+    auto x = sample(), y = sample();
+    auto a = split(x), b = split(y), sum = split(x + y), prod = split(x * y);
+    Word carry = 0, additive = 0;
+    for (size_t i = 0; i < 16; ++i) {
+      for (size_t j = 0; j <= i; ++j) carry += a[j] * b[i - j];
+      additive += a[i] + b[i];
+      EXPECT_EQ(carry & 65535, prod[i]);
+      EXPECT_EQ(additive & 65535, sum[i]);
+      carry >>= 16;
+      additive >>= 16;
+    }
+    EXPECT_TRUE(x + y - y == x);
+    EXPECT_TRUE(x * Wide{y.a} == x * y.a);
+    EXPECT_TRUE(Wide::mul64(x.a, y.a) == Wide{x.a} * Wide{y.a});
+  }
+}
+
+TEST(Active3, KernelBoundary) {
+  utils::simulate(3, [&](const std::shared_ptr<yacl::link::Context>& l) {
+    SPUContext ctx(RuntimeConfig(ProtocolKind::ACTIVE3, FM64), l);
+    Register(&ctx, l);
+    for (auto name : {"a2p", "b2p", "a2v", "b2v", "v2a", "v2b"})
+      EXPECT_FALSE(ctx.hasKernel(name)) << name;
+    for (auto name : {"mul_aa", "mmul_aa", "mul_a1b", "and_bb", "trunc_a",
+                      "b2a", "a2b", "msb_a2b"})
+      EXPECT_TRUE(ctx.hasKernel(name)) << name;
+    EXPECT_FALSE(ctx.prot()->hasLowCostFork());
+    EXPECT_ANY_THROW(ctx.getState<Audit>()->fork());
+    EXPECT_ANY_THROW(Finish(&ctx, {}));
+    return true;
+  });
+}
+
+TEST(Active3, BinaryField) {
+  std::mt19937_64 rng(84539);
+  auto random = [&]() { return F{(F::D(rng()) << 64) ^ rng()}; };
+  std::vector<F> a(4099), b(4099);
+  F ref{};
+  for (size_t i = 0; i < a.size(); ++i) {
+    a[i] = random();
+    b[i] = random();
+    auto z = F::portable(a[i], b[i]);
+    EXPECT_TRUE(a[i] * b[i] == z);
+    ref = ref + z;
+  }
+  EXPECT_TRUE(F::dot(a.data(), b.data(), a.size()) == ref);
+  EXPECT_TRUE(F{F::D(1) << 127} * F{2} == F{0x87});
+}
+
 TEST(Active3, ConversionsAndExactTruncation) {
   std::vector<Word> x = {0,
                          1,

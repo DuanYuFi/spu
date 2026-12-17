@@ -28,12 +28,12 @@ def binary(terms):
     # The packed first reduction uses row and column weights, degree two,
     # and consumes a factor of 16 rather than 4. Count the extra degree
     # but keep the conservative depth of an all-four-way reduction.
-    return Fraction(2 + 2 * levels(terms), 2**64)
+    return Fraction(2 + 2 * levels(terms), 2**128)
 
 
 def check_field():
-    """Rabin test for X^64 + X^4 + X^3 + X + 1 over GF(2)."""
-    modulus = (1 << 64) | 0x1B
+    """Rabin test for X^128 + X^7 + X^2 + X + 1 over GF(2)."""
+    modulus = (1 << 128) | 0x87
 
     def reduce(a, b):
         while a.bit_length() >= b.bit_length():
@@ -41,10 +41,10 @@ def check_field():
         return a
 
     x = 2
-    for step in range(1, 65):
-        square = sum(((x >> k) & 1) << (2 * k) for k in range(64))
+    for step in range(1, 129):
+        square = sum(((x >> k) & 1) << (2 * k) for k in range(128))
         x = reduce(square, modulus)
-        if step == 32:
+        if step == 64:
             a, b = modulus, x ^ 2
             while b:
                 a, b = b, reduce(a, b)
@@ -62,4 +62,4 @@ if __name__ == "__main__":
         )
     assert levels(256) == 1 and levels(257) == 2
     assert ring(2**32) < Fraction(1, 2**105)
-    assert binary(2**32) < Fraction(1, 2**59)
+    assert binary(2**32) < Fraction(1, 2**123)
